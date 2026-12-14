@@ -1,0 +1,54 @@
+[
+  {
+    "id": "lofi",
+    "name": "轻拍 Lo-fi",
+    "sub": "柔和鼓点 · 轻拍律动",
+    "file": "soft-lofi.wav",
+    "bpm": 84,
+    "version": "distinct-bgm-v2",
+    "duration": 15.0,
+    "sampleRate": 48000,
+    "channels": 2,
+    "sha256": "db83e39e523aa55b2d6fa275fc4064f99f943f2b4c9b636047afe531d57d8a6e",
+    "url": "assets/audio/soft-lofi.wav?v=db83e39e523aa55b"
+  },
+  {
+    "id": "guitar",
+    "name": "咖啡馆木吉他",
+    "sub": "原声指弹 · 连贯分解",
+    "file": "cafe-nylon-legato-v4.wav",
+    "bpm": 80,
+    "version": "acoustic-nylon-v4-legato",
+    "duration": 15.0,
+    "sampleRate": 48000,
+    "channels": 2,
+    "sha256": "07966b431cde90c44520f65e0e3abf644408cb24c74060af876d4aa6e0a3bd29",
+    "url": "assets/audio/cafe-nylon-legato-v4.wav?v=07966b431cde90c4"
+  },
+  {
+    "id": "jazz",
+    "name": "午后暖调",
+    "sub": "舒缓电钢 · 爵士氛围",
+    "file": "warm-rhodes.wav",
+    "bpm": 70,
+    "version": "distinct-bgm-v2",
+    "duration": 15.0,
+    "sampleRate": 48000,
+    "channels": 2,
+    "sha256": "4f8bc009013700b2b80abaee638e209ada3b5f334d0bbe434fb29a68c1df5faf",
+    "url": "assets/audio/warm-rhodes.wav?v=4f8bc009013700b2"
+  },
+  {
+    "id": "funky",
+    "name": "活力鼓点 Funky",
+    "sub": "明亮有弹性 · 视觉暴击流推荐",
+    "file": "bright-funky.wav",
+    "bpm": 126,
+    "version": "full-groove-126-v1",
+    "duration": 15.0,
+    "sampleRate": 48000,
+    "channels": 2,
+    "sha256": "c2c873a207960b61d8c3d858efc753a61f2031a1cbea017a332a8af15b4f42dc",
+    "url": "assets/audio/bright-funky.wav?v=c2c873a207960b61"
+  }
+]

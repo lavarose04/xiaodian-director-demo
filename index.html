@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#1E3A8A"><meta name="description" content="小店导演，把一杯新品拍成15秒短视频。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>小店导演 · 互动演示</title>
+<link rel="preload" href="assets/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/app.css?v=home-hover-20261201"><script defer src="assets/sample-player.js?v=ux-integrated-final-20261130"></script><script defer src="assets/app.js?v=home-hover-20261201"></script></head>
+<body class="min-h-screen bg-[#F4F7FC] text-slate-900 selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- 全局 Toast 容器 -->
+  <div id="toast-wrap" class="fixed top-20 left-1/2 -translate-x-1/2 z-[120] flex flex-col items-center gap-2 pointer-events-none" aria-live="polite"></div>
+
+  <!-- 顶部产品级导航栏（72px 高） -->
+  <header id="app-header" class="w-full h-[72px] z-50 transition-colors duration-200"></header>
+
+  <!-- 主内容区 -->
+  <div id="app-shell"><main id="app"></main></div>
+
+  <!-- 左侧滑出草稿箱抽屉 -->
+  <div aria-label="草稿箱" id="drafts-drawer" class="drawer-backdrop fixed inset-0 z-[90] bg-slate-900/35 backdrop-blur-sm flex justify-start" role="dialog" inert aria-modal="true" onclick="if(event.target===this) closeDraftsDrawer()">
+    <div class="drawer-panel w-full max-w-[400px] h-full bg-white shadow-2xl flex flex-col">
+      <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-[17px] font-bold text-slate-900">草稿箱</h3>
+          <p class="text-xs text-slate-500 mt-0.5">创作过程全程自动保存，随时恢复继续编辑或发布</p>
+        </div>
+        <button type="button" onclick="closeDraftsDrawer()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition" aria-label="关闭草稿箱">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="drafts-list" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3"></div>
+    </div>
+  </div>
+
+  <!-- 设置浮层 -->
+  <div aria-label="偏好设置" id="settings-modal" class="modal-backdrop fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-5" role="dialog" inert aria-modal="true" onclick="if(event.target===this) closeSettingsModal()">
+    <div id="settings-modal-body" class="modal-box w-full max-w-[460px] max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl border border-white/80"></div>
+  </div>
+
+  <!-- 首页预置爆款成片预览浮层 -->
+  <div aria-label="预置灵感" id="preset-preview-modal" class="modal-backdrop fixed inset-0 z-[90] bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-5" role="dialog" inert aria-modal="true" onclick="if(event.target===this) closePresetPreviewModal()">
+    <div id="preset-preview-body" class="modal-box w-full max-w-[740px] max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl border border-white/80"></div>
+  </div>
+
+  <!-- 导出视频浮层 -->
+  <div aria-label="导出视频" id="export-modal" class="modal-backdrop fixed inset-0 z-[90] bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-5" role="dialog" inert aria-modal="true" onclick="if(event.target===this) closeExportModal()">
+    <div id="export-modal-content" class="modal-box w-full max-w-[680px] max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl border border-white/80"></div>
+  </div>
+
+  
+</body></html>
