@@ -19,6 +19,9 @@ const RHYTHM_TEMPLATES = [
     }
     function renderSampleTemplates(context) {
       return `<div class="sample-template-grid" data-sample-context="${context}">${SAMPLE_TEMPLATES.map(item => {
+        if(context==='step1' && item.rhythmId==='visual-impact' && state.productName.includes('抹茶')){
+          item={...item,productId:'matcha-latte',videoUrl:'static/samples/matcha.mp4',poster:'assets/presets/matcha-latte.jpg',version:'7c1f1799'};
+        }
         const rhythm=getRhythm(item.rhythmId),product=PRODUCTS.find(p=>p.id===item.productId),home=context==='home',active=!home&&state.rhythmId===item.rhythmId;
         return `<article class="sample-template ${active?'is-selected':''}" data-sample-id="${item.rhythmId}" ${home?`onpointerenter="previewHomeSample('${item.rhythmId}',event)" onpointerleave="leaveHomeSample('${item.rhythmId}',event)" onfocusin="previewHomeSample('${item.rhythmId}',event)" onfocusout="leaveHomeSample('${item.rhythmId}',event)"`:''}>
           <div class="sample-media" style="--sample-poster:url('${escapeHtml(sampleAssetUrl(item,'poster'))}')">
@@ -166,12 +169,12 @@ const RHYTHM_TEMPLATES = [
 
 
     const delayDemo=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const matchaLines=["刚炫完午饭就犯困，下午还要连上满课？", "来杯千目抹茶，微苦茶香撞上绵密冰牛乳，", "一口卷走饭后油腻，下课快拉饭搭子冲！"];
+const matchaLines=["谁懂这杯清新的劲儿！", "千目抹茶清爽，奶层顺滑，茶香清冽，冰感解腻。", "下课拐进校园小店，来一杯！"];
 function startMatcha(){enterWithProduct('千目抹茶')}
 function watchMatcha(){
  const dialog=document.createElement('dialog');
  dialog.style.cssText='margin:auto;background:#101827;color:white;border-radius:22px;padding:12px;max-width:94vw';
- dialog.innerHTML='<video style="height:72svh;max-width:84vw;border-radius:14px" src="static/samples/matcha.mp4" playsinline controls autoplay></video><div style="display:flex;justify-content:space-between;padding:12px 4px 0">千目抹茶 · 15 秒<button autofocus>关闭 ×</button></div>';
+ dialog.innerHTML='<video style="height:72svh;max-width:84vw;border-radius:14px" src="static/samples/matcha.mp4?v=7c1f1799" playsinline controls autoplay></video><div style="display:flex;justify-content:space-between;padding:12px 4px 0">千目抹茶 · 15 秒<button autofocus>关闭 ×</button></div>';
  document.body.append(dialog);dialog.showModal();
  dialog.querySelector('button').onclick=()=>dialog.close();
  dialog.onclose=()=>{dialog.querySelector('video').pause();dialog.remove()};
@@ -180,21 +183,21 @@ const demoFilms={
  '珍珠奶茶':['pearl_milk_tea','焦糖碎落在奶油上','沿着杯壁看黑糖与珍珠','下课后捧杯喝一口','这杯料也太足了吧！','珍珠奶茶，焦糖脆，奶油滑，黑珍珠越嚼越香。','下午茶就选它，下课一起冲！'],
  '生椰拿铁':['coconut_latte','午后伏案，揉揉眉心','椰奶和浓缩咖啡交融','和同学举杯休息','下午满课又犯困？','来杯生椰拿铁，椰香清甜，冰咖啡刚好醒神。','下课约上搭子，一起喝一杯！'],
  '玫瑰拿铁':['rose_latte','斑驳日光下手持粉色拿铁','玫瑰花瓣浮在细腻奶泡上','举杯轻啜，微笑放松','午后慢下来，尝一杯温柔的玫瑰拿铁。','玫瑰香裹着奶咖，清甜不腻。','顺路带一杯，给自己放个小假。'],
- '千目抹茶':['matcha','午后教室里，女生扶着额头强打精神','贴近杯口，翠绿抹茶与牛乳旋出细腻纹路','两位同学并肩举杯，边聊边喝',...matchaLines]
+ '千目抹茶':['matcha','暖阳照进吧台，镜头迅速推近抹茶与牛乳的分层','冰块落入抹茶奶泡，镜头沿着水珠滑下，再拉回杯口，吸管轻搅','女生笑着端起抹茶，迎着阳光喝下一口',...matchaLines]
 };
 function demoName(p){
  const name=findProduct(p.productName)?.name;
  return demoFilms[name]?name:({'pain-point':'千目抹茶','visual-impact':'珍珠奶茶','vibe-visit':'玫瑰拿铁'})[p.rhythmId]
 }
-function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'}
+function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':'')}
 function demoStory(p){
  const name=demoName(p), film=demoFilms[name], rhythm=getRhythm(p.rhythmId);
- const standard=name==='千目抹茶'&&p.rhythmId==='pain-point';
- const durations=standard?[5,5,5]:rhythm.durations;
+ const standard=name==='千目抹茶';
+ const durations=standard?[3,8,4]:rhythm.durations;
  const acts=film.slice(4);
  const scenes=standard?film.slice(1,4):rhythm.roles.map((role,i)=>role+' · '+[film[1],film[2],film[3]][i]);
  const copy={title:name,body:acts.join(''),tags:'#校园下午茶 #饮品推荐'};
- return {title:p.variantIndex%2?'把午后留给自己 · '+name:name+' · 午后的一杯',styleTag:rhythm.name,summary:(standard?'从午后犯困切入，用抹茶奶纹特写唤起食欲，最后邀请同学一起喝。':rhythm.flow)+' 本次播放已有的'+name+'样片。',rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:scene,duration:durations[i],visual_tags:[['场景近景','饮品微距','人物中景'][i],'自然光']}))}
+ return {title:p.variantIndex%2?'把午后留给自己 · '+name:name+' · 午后的一杯',styleTag:rhythm.name,summary:(standard?'开场直推抹茶杯，用八秒微距串起落冰、奶泡和杯壁水珠，最后以女生举杯轻啜收尾。':rhythm.flow)+' 本次播放已有的'+name+'样片。',rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:scene,duration:durations[i],visual_tags:[[standard?'产品推近':'场景近景','饮品微距','人物中景'][i],'自然光']}))}
 }
 let copyVariant=0;
 async function demoData(path,p){
@@ -210,7 +213,7 @@ async function demoData(path,p){
 const playback={
  async generateCreative(p){await delayDemo(550);return demoStory(p)},
  async generateVideoBatch(p,update,signal){
-  const clips=[0,1,2].map(i=>({videoUrl:demoName(p)==='千目抹茶'?'static/samples/matcha-'+i+'.mp4':demoMovie(p)+'#t='+directorTimeline(p)[i].start}));
+  const clips=[0,1,2].map(i=>({videoUrl:demoName(p)==='千目抹茶'?'static/samples/matcha-'+i+'.mp4?v=7c1f1799':demoMovie(p)+'#t='+directorTimeline(p)[i].start}));
   for(const count of [1,2,3]){
    await delayDemo(880);signal.throwIfAborted();
    update({message:'流程演示 · 准备样片 '+count+'/3',children:clips.map((result,index)=>({index,result,status:index<count?'succeeded':'filming',message:index<count?'样片已就绪':'准备中'}))})
@@ -634,7 +637,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function enterWithProduct(name){
       const value=(name||'').trim();if(!value)return triggerInputShake(document.getElementById('hero-capsule'));
       stopPlayer();state=createInitialState();state.productName=value;state.nameEdited=true;state.tags=inferSmartTags(value);state.isSmartInferred=true;matchProductImage();
-      if(value.includes("抹茶")){state.rhythmId="pain-point";applyRhythmAudioDefaults()}state.step=state.maxStep=1;render();scrollTo({top:0,behavior:'smooth'});
+      if(value.includes("抹茶")){state.rhythmId="visual-impact";applyRhythmAudioDefaults()}state.step=state.maxStep=1;render();scrollTo({top:0,behavior:'smooth'});
     }
 
     function handleHeroSubmit(e) {
