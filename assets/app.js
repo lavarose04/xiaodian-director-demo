@@ -30,7 +30,7 @@ const RHYTHM_TEMPLATES = [
             <button type="button" class="sample-select-surface" onclick="${home?'previewHomeSample':'selectSampleTemplate'}('${item.rhythmId}',event)" aria-label="预览${rhythm.name}样片" aria-pressed="${active}">
               ${item.available?`<video data-sample-video="${item.rhythmId}" src="${escapeHtml(sampleAssetUrl(item,'videoUrl'))}" poster="${escapeHtml(sampleAssetUrl(item,'poster'))}" muted loop playsinline preload="none" aria-label="${product?.name||'饮品'}15秒标杆样片"></video>`:`<img src="${escapeHtml(sampleAssetUrl(item,'poster'))}" alt="${product?.name||'饮品'}样片封面" />`}
               ${home&&item.available?`<img class="sample-static-poster" src="${escapeHtml(sampleAssetUrl(item,'poster'))}" alt="" aria-hidden="true" />`:''}
-              <span class="sample-product-label">示例 · ${escapeHtml(product?.name||'饮品')}</span>
+              ${sampleStrip(item)}<span class="sample-product-label">示例 · ${escapeHtml(product?.name||'饮品')}</span>
               <span class="sample-play-state">${item.available?'▶ 15s 标杆样片':'样片待补齐'}</span>
             </button>
             ${item.available?`<button type="button" class="sample-audio-button" aria-label="开启声音" aria-pressed="false" onclick="event.stopPropagation();toggleSampleAudio()" ${active?'':'hidden'}>${renderMuteSvg(true)}</button>`:''}
@@ -44,7 +44,7 @@ const RHYTHM_TEMPLATES = [
     function updateSampleIndicators({id,playing,muted}) {
       const card=document.querySelector(`[data-sample-id="${id}"]`);if(!card)return;
       const label=card.querySelector('.sample-play-state');if(label&&SAMPLE_TEMPLATES.find(t=>t.rhythmId===id)?.available)label.textContent=playing?'播放预览中':'▶ 15s 标杆样片';
-      if(card.closest('[data-sample-context="home"]'))card.classList.toggle('is-playing',playing&&homeSamplePreviewId===id);
+      card.classList.toggle('is-playing',playing&&(!card.closest('[data-sample-context=home]')||homeSamplePreviewId===id));
       const button=card.querySelector('.sample-audio-button');if(button){button.setAttribute('aria-label',muted?'开启声音':'静音');button.setAttribute('aria-pressed',String(!muted));button.innerHTML=renderMuteSvg(muted)}
     }
     function syncHomeSampleCards(id) {
@@ -223,7 +223,7 @@ const playback={
   return {clips}
  },
  async updateVoiceover(text,signal,p){await delayDemo(500);return {text,voicePreset:p.voiceStyle}},
- async regenerateClip(shot,tags,p,i){await delayDemo(750);return p.clips[i]},
+ async regenerateClip(shot,tags,p,i){await delayDemo(750);return {...p.clips[i],adjustTags:tags}},
  async compose(clips,voice,bgm,cb,signal,p){await delayDemo(600);const videoUrl=demoMovie(p);return {videoUrl,previewUrl:videoUrl,bgm,duration:15,durations:p.creative.durations}}
 };
 
@@ -239,6 +239,7 @@ function compareLayout(old){
  document.documentElement.classList.toggle('classic',old);
  renderHeader();
  document.querySelectorAll('[data-layout]').forEach(btn=>btn.setAttribute('aria-pressed',String((btn.dataset.layout==='old')===old)));
+ if(state.step===2)syncDirectorNarration();
  if(state.step===3){
    document.getElementById('app').innerHTML=renderStep3();
    syncGenerationDOM();
@@ -274,7 +275,7 @@ function imageArgs(project,index){return {productName:project.productName,imageU
       for(const entry of catalog){const track=findBgm(entry.id);Object.assign(track,entry,{url:'assets/audio/'+entry.file+'?v='+entry.sha256.slice(0,16)})}
     }
 
-    function saveCurrentAsTemplate(){showToast('演示版仅在本机保存草稿')}
+    function saveCurrentAsTemplate(){saveCurrentDraftSilently();feedback(document.getElementById('save-template-btn'),'仅存草稿')}
 function playerAudioMuted(project=state){return project.player.isMuted||bgmPreviewSession?.project===project}
 
     function syncBgmPreviewButton(){
@@ -945,8 +946,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.player.currentTime = 0;
         saveCurrentDraftSilently(project);
         if (state === project && project.step === 3) {
-          goToStep(4);
-          activeVideo?.play().catch(() => {});
+          syncGenerationDOM();
+          enterPreview();
         } else if (state.step === 0) refreshRecentSection();
       } catch (error) {
         if (signal.aborted) return;
@@ -1152,7 +1153,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.clips[idx] = { ...project.clips[idx], videoUrl: result.videoUrl };
         await requestComposition(project);
         shot.prevSnapshot = previous;
-        shot.tweakNote = result.adjustTags.join(' · ');
+        shot.tweakNote = (Array.isArray(result.adjustTags)&&result.adjustTags.length?result.adjustTags:tags).join(' · ');
         shot.pendingVisualEdit = false;
         notifyProject(project, '镜头 ' + (idx + 1) + ' 已重拍完成，可撤回上一版');
       } catch (error) {
@@ -1221,7 +1222,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       document.body.appendChild(link);
       link.click();
       link.remove();
-      showToast(`开始下载：${fileName}`);
+      feedback(document.querySelector('[data-modal-action=download]'),'已开始下载');
     }
 
     async function copyPromoCopy() {
@@ -1248,6 +1249,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
      * ============================================================================
      */
     function invalidateBrief() {
+      creativeHistory.delete(state);
       invalidatePublishBrief(state);
       state.briefRevision += 1;
       state.creative = null;
@@ -1282,6 +1284,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const project = state;
       const revision = ++project.briefRevision;
       const step = project.step;
+      const snapshot=refresh&&project.creative&&project.creative.rhythmId===project.rhythmId
+        ?Object.fromEntries(['creative','variantIndex','voiceoverDraft','voiceTrack','socialEdits','clips','clipJobs','clipJobIds','clipBatchId','clipBatchSubmission','genStartedAt','composition','maxStep'].map(k=>[k,project[k]])):null;
       if (refresh) project.variantIndex += 1;
       project.isGeneratingCreative = true;
       render();
@@ -1293,6 +1297,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           shot.label = '镜头 ' + (idx + 1);
           shot.prevSnapshot = null;
         });
+        if(snapshot)creativeHistory.set(project,snapshot);else creativeHistory.delete(project);
         project.creative = creative;
         project.draftStarted=true;project.socialEdits={};
         project.voiceoverDraft = creative.voiceover;
@@ -1828,7 +1833,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
               <!-- 5 张严格 1:1 正方形预置缩略图 -->
               <div>
                 <div class="text-xs font-semibold text-slate-500 mb-2.5">或一键选用 5 款预置示例图：</div>
-                <div class="grid grid-cols-5 gap-2">
+                <div class="preset-row grid grid-cols-5 gap-2">
                   ${PRESET_VIDEOS.map(drink => {
                     const selected = state.productImageUrl === drink.poster;
                     return `
@@ -1938,18 +1943,98 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       return {images,label};
     }
 
+    function sampleStrip(item){
+      const film=item.videoUrl.split('/').pop().split('.')[0];
+      if(!['matcha','pearl_milk_tea','rose_latte','coconut_latte'].includes(film))return '';
+      return `<span class="sample-strip" aria-hidden="true">${['开场','中段','收尾'].map((label,i)=>`<span><img alt="" src="assets/scenes/board-${film}-${i}-${i===1?1:0}.jpg"><small>${label}</small></span>`).join('')}</span>`;
+    }
+
+    function feedback(button,label){
+      if(!button)return;
+      if(!button.originalMarkup)button.originalMarkup=button.innerHTML;
+      clearTimeout(button.feedbackTimeout);
+      button.textContent='✓ '+label;
+      button.feedbackTimeout=setTimeout(()=>{button.innerHTML=button.originalMarkup},1800);
+    }
+
+    const creativeHistory=new WeakMap();
+    function creativeDiff(){
+      const prev=creativeHistory.get(state)?.creative;
+      if(!prev)return null;
+      const next=state.creative;
+      const changed=[];
+      if(prev.title!==next.title)changed.push('标题');
+      if(prev.summary!==next.summary)changed.push('创意简介');
+      const shots=next.clips.map((clip,i)=>['summary','sceneDesc','seedance_prompt','stage_title','duration'].some(k=>clip[k]!==prev.clips[i][k]));
+      shots.forEach((different,i)=>{if(different)changed.push('镜头 '+(i+1))});
+      if(prev.voiceover!==next.voiceover)changed.push('台词');
+      return {shots,changed,prev};
+    }
+    function undoCreative(){
+      const saved=creativeHistory.get(state);
+      if(!saved||state.isGeneratingCreative||state.voiceRefreshing)return;
+      Object.assign(state,saved);
+      creativeHistory.delete(state);
+      saveCurrentDraftSilently();render();
+    }
+    function editAct(index,input){
+      const acts=voiceActsFor(state,state.creative.voiceover)||['','',''];
+      const updated=[...acts];
+      updated[index]=input.value;
+      const full=updated.join('');
+      if(full.length>1000){input.value=acts[index];return showToast('整片口播最多 1000 字')}
+      state.creative.voiceoverActs=updated;
+      document.getElementById('step2-voiceover').value=full;
+      editVoiceover(full);
+      fitLine(input);
+    }
+    function fitLine(el){
+      el.style.height='auto';
+      el.style.height=el.scrollHeight+'px';
+    }
+    function shotThumbnail(index){
+  const ref=demoBoard(index);
+  return `<img class="shot-thumb" alt="" src="${state.creative.clips[index].tweakNote?'assets/scenes/retake-'+demoFilms[demoName(state)][0]+'-'+index+'.jpg':ref.images[Math.floor(ref.images.length/2)]}">`;
+}
+function enterPreview(){
+      const animate=!classicLayout()&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+      const tiles=animate?[...document.querySelectorAll('.gen-visual-inner')].map(node=>{
+        const frame=document.createElement('canvas');
+        frame.width=180;frame.height=320;
+        const video=node.querySelector('video');
+        const source=video?.readyState>=2?video:node.querySelector('img');
+        if(!source)return null;
+        try{frame.getContext('2d').drawImage(source,0,0,180,320)}catch{return null}
+        return {frame,rect:node.getBoundingClientRect()};
+      }).filter(Boolean):[];
+      goToStep(4);
+      const player=activeVideo;
+      if(!tiles.length){player?.play().catch(()=>{});return}
+      window.scrollTo({top:0,behavior:'instant'});
+      const target=player.getBoundingClientRect();
+      const motions=tiles.map(({frame,rect},i)=>{
+        frame.className='merge-tile';
+        Object.assign(frame.style,{left:target.left+'px',top:target.top+'px',width:target.width+'px',height:target.height+'px'});
+        document.body.append(frame);
+        const y=Math.max(80,Math.min(innerHeight-130,rect.top));
+        const move=frame.animate([{transform:`translate(${rect.left-target.left}px,${y-target.top}px) scale(${rect.width/target.width})`,opacity:.86},{transform:'none',opacity:1,offset:.78},{opacity:0}],{duration:460,delay:90*i,fill:'both',easing:'cubic-bezier(.22,1,.36,1)'});
+        return move.finished.finally(()=>frame.remove());
+      });
+      Promise.allSettled(motions).then(()=>{if(activeVideo===player&&player.paused)player.play().catch(()=>{})});
+    }
+
     function renderDirectorCard(clip, index) {
       const ref=demoBoard(index);
       const act=directorTimeline()[index];
       const line=voiceActsFor(state,state.creative.voiceover)?.[index]||'';
       const duration = directorTimeline()[index].duration;
-      return `<article id="director-card-${index}" class="act-linked director-card" data-act="${index}"
+      return `<article id="director-card-${index}" class="act-linked director-card ${creativeDiff()?.shots[index]?'updated-shot':''}"  data-act="${index}"
         onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
         onfocusin="setDirectorHover(${index})" onfocusout="setDirectorHover(null)">
         <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.stage_title || clip.role)}</span></h3>
         <div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>
         ${renderDirectorDetails(clip,index)}
-        <div class="story-line"><span>台词 · ${act.start}–${act.end}s</span><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(line))}</p></div>
+        <label class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}"><span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span><textarea rows="1" aria-label="镜头 ${index+1} 台词" data-line="${index}" oninput="editAct(${index},this)">${escapeHtml(line)}</textarea></label>
       </article>`;
     }
 
@@ -1972,6 +2057,10 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       if (!state.creative) return;
       const text = state.step === 4 ? state.voiceoverDraft : state.creative.voiceover;
       const acts = voiceActsFor(state,text) || ['', '', ''];
+      document.querySelectorAll('[data-line]').forEach(el=>{
+        if(document.activeElement!==el)el.value=acts[+el.dataset.line]||'';
+        fitLine(el);
+      });
       document.querySelectorAll('[data-act-narration]').forEach(node => {
         node.textContent = cleanNarrationAct(acts[Number(node.dataset.act)] || '');
       });
@@ -2047,6 +2136,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     }
 
     function renderStep2() {
+      const diff=creativeDiff();
       const dir = getCurrentDirection();
       const rhythm = getRhythm(state.rhythmId);
       const stats = countVoiceoverStats(state.voiceoverText);
@@ -2060,8 +2150,9 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                 <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 text-xs font-semibold">
                   整体创意思路 · ${escapeHtml(rhythm.name)}
                 </span>
-                <h2 class="mt-2.5 mb-1.5 text-xl font-bold text-slate-900 tracking-[-0.015em]">${escapeHtml(dir.title)}</h2>
-                <p class="text-sm text-slate-600 max-w-[780px] leading-relaxed">${escapeHtml(dir.summary)}</p>
+                <h2 class="mt-2.5 mb-1.5 text-xl font-bold text-slate-900 tracking-[-0.015em]">${diff?.changed.includes('标题')?`<mark>${escapeHtml(dir.title)}</mark> <small class="fresh">新</small>`:escapeHtml(dir.title)}</h2>
+                <p class="text-sm text-slate-600 max-w-[780px] leading-relaxed">${diff?.changed.includes('创意简介')?`<mark>${escapeHtml(dir.summary)}</mark>`:escapeHtml(dir.summary)}</p>
+                ${diff?`<div class="change-note">${diff.changed.length?'这次换了'+diff.changed.join('、'):'这次内容没有变化'}${diff.changed.length===1&&diff.changed[0]==='标题'?'，分镜和台词保持原样':''} <button type="button" onclick="undoCreative()">撤回，用上一个</button></div>`:''}
               </div>
               <button type="button" onclick="switchCreativeDirection()" ${state.isRefreshingDir ? 'disabled' : ''} class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-[13px] font-semibold text-slate-700 active:scale-[0.97] transition shrink-0">
                 <svg class="w-4 h-4 ${state.isRefreshingDir ? 'animate-spin' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -2102,12 +2193,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
             </div>
 
             ${renderNarrationActs()}
-            <details class="director-narration-editor" ${classicLayout()?'':'open'}><summary>编辑整片口播</summary>
+            <details class="director-narration-editor"><summary>展开整段一起改</summary>
             <textarea id="step2-voiceover" aria-label="整片口播文案" maxlength="1000" oninput="onStep2VoiceoverInput(this.value)" placeholder="输入 36–42 字连贯口播文案..." class="w-full min-h-[90px] p-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 focus:ring-[3px] focus:ring-blue-600/10 outline-none text-[15px] text-slate-900 leading-relaxed resize-y transition">${escapeHtml(state.voiceoverText)}</textarea>
             </details>
 
             <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
-              <span class="text-xs text-slate-500">重新生成口播仅重写文案，不会覆盖上方已确认的 3 段视觉分镜</span>
+              <span class="text-xs text-slate-500">可直接点击镜头里的台词修改</span>
               <span id="step2-vo-counter" class="num text-[13px] font-semibold inline-flex items-center gap-1.5 ${stats.isOver ? 'text-[#D97706]' : 'text-emerald-600'}">
                 <span>${stats.chars}字 · 约${stats.sec}秒</span>
                 ${stats.isOver ? '<span>· 略超 15 秒，建议精简几个字</span>' : ''}
@@ -2339,12 +2430,13 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const isRegen = Boolean(state.regeneratingMap[idx]);
       return `
         <div id="scene-card-${idx}" data-act="${idx}" onpointerenter="setDirectorHover(${idx})" onpointerleave="setDirectorHover(null)" onfocusin="setDirectorHover(${idx})" onfocusout="setDirectorHover(null)" onclick="jumpToShot(${idx})" class="act-linked scene-card relative p-4 rounded-2xl border cursor-pointer transition-all ${isActive ? 'bg-white border-blue-600 shadow-[0_4px_16px_rgba(37,99,235,0.08)]' : 'bg-slate-50 border-slate-200 hover:border-slate-300'} ${isRegen ? 'is-shimmer' : ''}">
+          ${shotThumbnail(idx)}
           <div class="flex items-center justify-between gap-2.5 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="scene-dot w-2 h-2 rounded-full transition-colors ${isActive ? 'bg-blue-600' : 'bg-slate-300'}"></span>
               <span class="text-sm font-bold text-slate-900">${escapeHtml(clip.label)}</span>
-              <span class="num px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-xs">${escapeHtml(clip.timeRange)} · ${escapeHtml(clip.role)}</span>
-              ${clip.tweakNote ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-[11px] font-semibold">已重拍：${escapeHtml(clip.tweakNote)}</span>` : ''}
+              <span class="num px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-xs">${directorTimeline()[idx].start}–${directorTimeline()[idx].end}s · ${escapeHtml(clip.role)}</span>
+              ${clip.tweakNote ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-[11px] font-semibold">✓ 已重拍：${escapeHtml(clip.tweakNote)}</span>` : ''}
             </div>
             <div class="flex items-center gap-2" onclick="event.stopPropagation()">
               ${clip.prevSnapshot && !isRegen ? `<button type="button" onclick="undoRegenerateShot(${idx})" class="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">撤回上一版</button>` : ''}
@@ -2420,9 +2512,9 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function showToast(message) {
       const item=document.createElement('div');
       item.className='toast-item';
-      item.textContent=message;
-      document.getElementById('toast-wrap').appendChild(item);
-      setTimeout(()=>{item.classList.add('is-leaving');setTimeout(()=>item.remove(),150)},3000);
+      item.textContent=/Cannot read|undefined|TypeError|ReferenceError|Failed to fetch|^[a-zA-Z]/.test(message)?'操作未完成，请稍后重试':message;
+      document.getElementById('toast-wrap').replaceChildren(item);
+      setTimeout(()=>{item.classList.add('is-leaving');setTimeout(()=>item.remove(),150)},1800);
     }
 
     function renderProductCropPreview() {
@@ -2777,12 +2869,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       switch (state.step) {
         case 0: app.innerHTML = renderHome(); break;
         case 1: app.innerHTML = renderStep1(); break;
-        case 2: app.innerHTML = renderStep2(); break;
+        case 2: app.innerHTML = renderStep2(); syncDirectorNarration(); break;
         case 3: app.innerHTML = renderStep3(); break;
         case 4: {
           app.innerHTML = renderStep4();
           activeVideo = document.getElementById('preview-video-0');
-          for (const video of app.querySelectorAll('video')) bindPlayer(video);
+          for (const video of app.querySelectorAll('.clip-layer video')) bindPlayer(video);
           activeVideo.muted = playerAudioMuted();
           activeVideo.currentTime = state.player.currentTime;
           syncPlayerDOM();
@@ -3319,7 +3411,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function getGenStatusHeadline(){
       if(classicLayout() || !state.isGeneratingVideo) return state.genMessage || '正在准备三幕画面与整片口播';
       const count=state.genStatuses.filter(status=>status==='done').length;
-      return count<3 ? `已完成 ${count} / 3 个镜头` : '已完成 3 / 3 个镜头 · '+state.genMessage;
+      return count<3 ? `已完成 ${count} / 3 个镜头` : '3 个镜头都好了，'+(state.genProgress<85?'正在准备配音与字幕':'正在混合配乐、字幕与画面');
     }
 
     function syncDraftBadge(){
@@ -3350,7 +3442,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function switchCreativeDirection(){return refreshCreative()}
 
-    function startGeneration(){return startVideoGeneration()}
+    function startGeneration(){creativeHistory.delete(state);return startVideoGeneration()}
 
     function cancelGeneration(){
       state.generation?.abort();state.generation=null;state.isGeneratingVideo=false;saveCurrentDraftSilently();goToStep(2);showToast('已返回修改，已完成的素材会保留');
