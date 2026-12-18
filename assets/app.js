@@ -8,6 +8,8 @@ const RHYTHM_TEMPLATES = [
     const VOICE_STYLES=[{id:'energetic',label:'元气种草'},{id:'friendly',label:'朋友安利'},{id:'gentle',label:'温柔治愈'}];
     const RHYTHM_VOICES={'visual-impact':'energetic','pain-point':'friendly','vibe-visit':'gentle'};
     const TWEAK_OPTIONS=['镜头更近','光线更亮','节奏更快','换个角度'];
+    const classicLayout = () => document.documentElement.classList.contains('classic');
+    const pendingShotUrl = index => sampleSegment(state,index);
     const STEP_NAMES=['填写信息','确认分镜','生成素材','预览导出'];
     const PRESET_VIDEOS=[];
     let SAMPLE_TEMPLATES = [];
@@ -213,7 +215,7 @@ async function demoData(path,p){
 const playback={
  async generateCreative(p){await delayDemo(550);return demoStory(p)},
  async generateVideoBatch(p,update,signal){
-  const clips=[0,1,2].map(i=>({videoUrl:demoName(p)==='千目抹茶'?'static/samples/matcha-'+i+'.mp4?v=7c1f1799':demoMovie(p)+'#t='+directorTimeline(p)[i].start}));
+  const clips=[0,1,2].map(i=>({videoUrl:sampleSegment(p,i)}));
   for(const count of [1,2,3]){
    await delayDemo(880);signal.throwIfAborted();
    update({message:'流程演示 · 准备样片 '+count+'/3',children:clips.map((result,index)=>({index,result,status:index<count?'succeeded':'filming',message:index<count?'样片已就绪':'准备中'}))})
@@ -224,6 +226,25 @@ const playback={
  async regenerateClip(shot,tags,p,i){await delayDemo(750);return p.clips[i]},
  async compose(clips,voice,bgm,cb,signal,p){await delayDemo(600);const videoUrl=demoMovie(p);return {videoUrl,previewUrl:videoUrl,bgm,duration:15,durations:p.creative.durations}}
 };
+
+function sampleSegment(p,i){
+ const act=directorTimeline(p)[i];
+ return demoName(p)==='千目抹茶'?'static/samples/matcha-'+i+'.mp4?v=7c1f1799':demoMovie(p)+'#t='+act.start+','+act.end;
+}
+function compareLayout(old){
+ document.documentElement.classList.toggle('classic',old);
+ renderHeader();
+ document.querySelectorAll('[data-layout]').forEach(btn=>btn.setAttribute('aria-pressed',String((btn.dataset.layout==='old')===old)));
+ if(state.step===3){
+   document.getElementById('app').innerHTML=renderStep3();
+   syncGenerationDOM();
+ }
+ if(state.step===4)syncPlayerDOM();
+}
+function showComparison(note){
+ note.style.display='flex';
+ note.innerHTML='<span>'+(state.step?'流程演示 · 预录样片':'交互对比')+'</span><div role="group" aria-label="对比新旧方案"><button data-layout="old" onclick="compareLayout(true)" aria-pressed="'+classicLayout()+'">旧版</button><button data-layout="new" onclick="compareLayout(false)" aria-pressed="'+!classicLayout()+'">新版</button></div>';
+}
 
 function imageArgs(project,index){return {productName:project.productName,imageUrl:project.productImageUrl,useSampleImage:project.isSampleImage,cropCenter:project.imageCropSource===project.productImageUrl?(project.imageCropCenter??.5):.5,rhythmId:project.rhythmId}}
 
@@ -595,8 +616,20 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     /**
      * 严格零闪烁局部同步：只更新进度条 scaleX、时间码、opacity 叠化、高亮类
      */
+    function syncRhythm(time,index){
+      if(classicLayout())return;
+      const acts=directorTimeline();
+      document.querySelectorAll('.preview-workspace .rhythm-segment').forEach((node,i)=>{
+        const progress=Math.min(1,Math.max(0,(time-acts[i].start)/acts[i].duration));
+        node.style.setProperty('--played',progress);
+        node.toggleAttribute('data-current',i===index);
+        const card=document.getElementById('scene-card-'+i);
+        if(card)card.toggleAttribute('data-current',i===index);
+      });
+    }
     function syncPlayerDOM(){
       if(state.step!==4)return;const t=state.player.currentTime,index=getActiveShotIdx();
+      syncRhythm(t,index);
       for(let i=0;i<3;i++){const fill=document.getElementById('seg-fill-'+i);if(fill)fill.style.transform=`scaleX(${Math.max(0,Math.min(1,(t-directorTimeline(state)[i].start)/directorTimeline(state)[i].duration))})`}
       const label=document.getElementById('player-clip-label');if(label)label.textContent=`镜头 ${index+1} · ${getRhythm(state.rhythmId).roles[index]}`;
       const time=document.getElementById('player-timecode');if(time)time.textContent=formatTimecode(t)+' / 00:15';
@@ -612,6 +645,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const wrap = document.createElement('div');
       wrap.innerHTML = renderStep4ShotCard(state.creative.clips[idx], idx, idx === getActiveShotIdx()).trim();
       card.replaceWith(wrap.firstElementChild);
+      syncRhythm(state.player.currentTime,getActiveShotIdx());
     }
 
 
@@ -913,6 +947,21 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         state.player.isPlaying = !video.paused;
         syncPlayButtonsDOM();
       }
+      let frame;
+      function tick(){
+        if(video!==activeVideo || video.paused || !video.isConnected)return;
+        const t=video.currentTime;
+        if(!classicLayout()){
+          state.player.currentTime=t;
+          const index=getActiveShotIdx();
+          if(index!==lastSyncedShotIdx)syncPlayerDOM();
+          else syncRhythm(t,index);
+        }
+        frame=requestAnimationFrame(tick);
+      }
+      video.addEventListener('playing',()=>{cancelAnimationFrame(frame);tick()});
+      video.addEventListener('pause',()=>{cancelAnimationFrame(frame);sync()});
+      video.addEventListener('seeking',sync);
       video.addEventListener('timeupdate', sync);
       video.addEventListener('seeked', sync);
       video.addEventListener('play', syncPlayState);
@@ -971,6 +1020,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       candidate.setAttribute('aria-label', '15 秒短视频预览');
       candidate.muted = playerAudioMuted();
       state.player.currentTime = candidate.currentTime;
+      syncPlayerDOM();
       state.player.isPlaying = false;
       if (resume) void togglePlay();
     }
@@ -1247,6 +1297,11 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     }
 
     function generationStatusMarkup(status) {
+      if(!classicLayout()){
+        const labels={done:'已完成',failed:'可重试',queued:'排队中',filming:'生成中'};
+        const check=status==='done'?'<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" pathLength="1"/></svg>':'';
+        return `<span class="shot-status">${check}${labels[status]||'等待生成'}</span>`;
+      }
       const text = status==='done'?'✓ 已完成':status==='failed'?'可重试':status==='queued'?'生成中 · 云端排队':status==='filming'?'生成中':'等待生成';
       const colors = status==='done'?'bg-blue-600 text-white':status==='failed'?'bg-amber-50 text-amber-700':'bg-blue-50 text-blue-600';
       return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold ${colors}">${text}</span>`;
@@ -1255,7 +1310,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function syncGenerationDOM(){
       if(state.step!==3)return;
       const title=document.getElementById('gen-headline'),number=document.getElementById('gen-percent'),fill=document.getElementById('gen-progress-fill');
-      if(title)title.textContent=state.genMessage;
+      if(title)title.textContent=getGenStatusHeadline();
       if(number)number.textContent=state.genProgress+'%';
       if(fill)fill.style.transform=`scaleX(${state.genProgress/100})`;
       document.querySelector('[role=progressbar]')?.setAttribute('aria-valuenow',String(state.genProgress));
@@ -1277,7 +1332,13 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         }
         const message=card.querySelector('.gen-status-message');if(message)message.textContent=state.genMessages[index]||'';
         const visual=card.querySelector('.gen-visual-inner');
-        if(visual){
+        if(visual && !classicLayout()){
+          const url=state.clips[index]?.videoUrl;
+          if(status==='done' && url && visual.querySelector('video')?.getAttribute('src')!==url)
+            visual.innerHTML=shotFrame(index);
+          const video=visual.querySelector('video');
+          if(video && status==='done' && video.readyState>=2) revealFrame(video);
+        }else if(visual){
           visual.classList.toggle('opacity-40',status!=='done');visual.classList.toggle('grayscale',status!=='done');
           visual.classList.toggle('scale-[1.02]',status!=='done');
           if(status==='done'&&state.clips[index]&&!visual.querySelector('video'))visual.innerHTML=getShotVisualHtml(getCurrentDirection().clips[index]);
@@ -1797,6 +1858,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           style="flex:${act.duration} 1 0%" onpointerenter="setDirectorHover(${act.index})" onpointerleave="setDirectorHover(null)"
           onfocus="setDirectorHover(${act.index})" onblur="setDirectorHover(null)" onclick="${state.step===4?'jumpToShot('+act.index+')':'focusDirectorCard('+act.index+')'}">
           <span>镜头 ${act.index+1}</span><strong class="num">${act.duration}s</strong>
+          ${state.step===4?'<i class="play-cursor" aria-hidden="true"></i>':''}
         </button>`).join('')}
       </div>`;
     }
@@ -2043,12 +2105,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                 <div data-gen-status="${st}" class="gen-card bg-white rounded-[20px] border shadow-[0_6px_24px_rgba(15,23,42,0.04)] overflow-hidden transition-opacity ${borderCls}">
                   <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
                     <span class="text-sm font-bold text-slate-900">${escapeHtml(clip.label)} · ${escapeHtml(clip.role)}</span>
-                    <span class="gen-status-slot">${generationStatusMarkup(st)}</span>
+                    <span class="gen-status-slot" aria-live="polite">${generationStatusMarkup(st)}</span>
                   </div>
                   <!-- 严格 9:16 预览帧 -->
                   <div class="material-preview-stage mx-4 my-4 rounded-2xl py-5 px-4 flex items-center justify-center">
                     <div class="gen-visual-inner w-[126px] aspect-[9/16] rounded-xl overflow-hidden bg-slate-900 shadow-sm transition-all duration-300 ${st !== 'done' ? 'opacity-40 grayscale scale-[1.02]' : 'opacity-100 grayscale-0 scale-100'}">
-                      ${getShotVisualHtml(clip)}
+                      ${classicLayout()?getShotVisualHtml(clip):shotFrame(idx)}
                     </div>
                   </div>
                   <div class="p-4 text-[13px] text-slate-600 leading-relaxed">${escapeHtml(clip.desc)}<p class="gen-status-message mt-2 text-xs text-slate-400" aria-live="polite">${escapeHtml(state.genMessages[idx]||'')}</p></div>
@@ -2072,7 +2134,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const t = state.player.currentTime;
 
       return `
-        <div class="max-w-[1160px] mx-auto px-4 sm:px-7 pt-8 pb-20 view-enter">
+        <div class="preview-workspace max-w-[1160px] mx-auto px-4 sm:px-7 pt-8 pb-20 view-enter">
           <div class="grid grid-cols-1 lg:grid-cols-[356px_minmax(0,1fr)] gap-6 items-start">
             <!-- 左侧粘性 9:16 零闪烁手机播放器 -->
             <div class="preview-player-panel bg-white rounded-[20px] border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.04)] p-5 flex flex-col items-center">
@@ -2195,7 +2257,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
               ${renderPublishCopy()}
 
               <!-- Step 4 底部操作条：左自动保存安心状态 / 右暖橙主按钮导出视频 -->
-              <div class="flex items-center justify-between gap-4 pt-1 flex-wrap">
+              <div class="export-dock flex items-center justify-between gap-4 pt-1 flex-wrap">
                 <div id="step4-autosave-status" class="inline-flex items-center gap-2 text-[13px] font-medium select-none ${state.autoSaveStatus === 'syncing' ? 'text-blue-600' : 'text-slate-600'}">
                   ${renderAutoSaveMarkup(state.autoSaveStatus, 'step4')}
                 </div>
@@ -2223,7 +2285,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         <div id="scene-card-${idx}" data-act="${idx}" onpointerenter="setDirectorHover(${idx})" onpointerleave="setDirectorHover(null)" onfocusin="setDirectorHover(${idx})" onfocusout="setDirectorHover(null)" onclick="jumpToShot(${idx})" class="act-linked scene-card relative p-4 rounded-2xl border cursor-pointer transition-all ${isActive ? 'bg-white border-blue-600 shadow-[0_4px_16px_rgba(37,99,235,0.08)]' : 'bg-slate-50 border-slate-200 hover:border-slate-300'} ${isRegen ? 'is-shimmer' : ''}">
           <div class="flex items-center justify-between gap-2.5 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="w-2 h-2 rounded-full transition-colors ${isActive ? 'bg-blue-600' : 'bg-slate-300'}"></span>
+              <span class="scene-dot w-2 h-2 rounded-full transition-colors ${isActive ? 'bg-blue-600' : 'bg-slate-300'}"></span>
               <span class="text-sm font-bold text-slate-900">${escapeHtml(clip.label)}</span>
               <span class="num px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-xs">${escapeHtml(clip.timeRange)} · ${escapeHtml(clip.role)}</span>
               ${clip.tweakNote ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-[11px] font-semibold">已重拍：${escapeHtml(clip.tweakNote)}</span>` : ''}
@@ -2648,7 +2710,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const app = document.getElementById('app');
       let note=document.getElementById('demo-note');
       if(!note){note=document.createElement('div');note.id='demo-note';note.className='demo-note';app.before(note)}
-      note.hidden=!state.step;note.style.display=state.step?'flex':'none';note.innerHTML=state.step?'流程演示 · 仅播放预录样片，编辑不会改变视频或原声':'';
+      showComparison(note);
       if (!app) return;
 
       app.querySelector('.product-crop-stage')?.cropResizeObserver?.disconnect();
@@ -2663,6 +2725,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           for (const video of app.querySelectorAll('video')) bindPlayer(video);
           activeVideo.muted = playerAudioMuted();
           activeVideo.currentTime = state.player.currentTime;
+          syncPlayerDOM();
           break;
         }
       }
@@ -2831,7 +2894,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
             const isCurrent = state.step === stepNum;
             const isDone = state.step > stepNum;
             const canJump = (isDone || stepNum <= state.maxStep) && stepNum !== 3 && stepNum !== state.step;
-            const circleHtml = false
+            const circleHtml = isDone && !classicLayout()
               ? `<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
               : stepNum;
             const btnCls = isCurrent
@@ -2841,7 +2904,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
               : 'text-slate-400 cursor-not-allowed';
             const circleCls = (isDone || isCurrent) ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500';
             return `
-              <button type="button" class="inline-flex items-center gap-2 min-h-[36px] px-3 rounded-full text-[13px] whitespace-nowrap transition ${btnCls}" ${canJump ? `onclick="goToStep(${stepNum})"` : 'disabled'}>
+              <button type="button" class="inline-flex items-center gap-2 min-h-[36px] px-3 rounded-full text-[13px] whitespace-nowrap transition ${btnCls}" aria-label="${label}" ${isCurrent?'aria-current="step"':''} ${canJump ? `onclick="goToStep(${stepNum})"` : 'disabled'}>
                 <span class="num w-5 h-5 rounded-full text-[11px] font-bold inline-flex items-center justify-center shrink-0 ${circleCls}">${circleHtml}</span>
                 <span class="${isCurrent ? 'inline' : 'hidden md:inline'}">${label}</span>
               </button>
@@ -3173,6 +3236,18 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function getProductImgHtml(){return state.productImageUrl?renderCoverImg(state.productImageUrl,state.productName,'product'):''}
 
+    function revealFrame(video){
+      if(video.closest('.gen-card')?.dataset.genStatus==='done' && !video.classList.contains('revealed')){
+        video.classList.add('revealed');
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(()=>{});
+      }
+    }
+    function shotFrame(index){
+      const src=state.clips[index]?.videoUrl || pendingShotUrl(index);
+      const photo=state.productImageUrl ? getProductImgHtml() : '';
+      return photo+(src ? `<video class="shot-frame" src="${escapeHtml(src)}" muted playsinline preload="auto" aria-label="镜头 ${index+1} 预览"
+        onloadeddata="revealFrame(this)" onclick="if(this.classList.contains('revealed'))this.paused?this.play():this.pause()"></video>` : '');
+    }
     function getShotVisualHtml(clip){
       const index=clip.index??Number(String(clip.id).split('-').pop());
       if(state.clips[index]?.videoUrl)return `<video src="${escapeHtml(state.clips[index].videoUrl)}" class="img-cover-strict" ${state.step===3?'controls':''} muted playsinline preload="metadata" aria-label="镜头 ${index+1} 素材"></video>`;
@@ -3180,7 +3255,11 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       return renderCoverImg('assets/scenes/'+(clip.type==='detail'?'detail':clip.type==='cheers'?'cheers':'campus')+'.jpg','视觉参考','scene');
     }
 
-    function getGenStatusHeadline(){return state.genMessage||'正在准备三幕画面与整片口播'}
+    function getGenStatusHeadline(){
+      if(classicLayout() || !state.isGeneratingVideo) return state.genMessage || '正在准备三幕画面与整片口播';
+      const count=state.genStatuses.filter(status=>status==='done').length;
+      return count<3 ? `已完成 ${count} / 3 个镜头` : '已完成 3 / 3 个镜头 · '+state.genMessage;
+    }
 
     function syncDraftBadge(){
       const count=loadDrafts().length;
