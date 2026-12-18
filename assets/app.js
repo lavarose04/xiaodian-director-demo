@@ -231,6 +231,10 @@ function sampleSegment(p,i){
  const act=directorTimeline(p)[i];
  return demoName(p)==='千目抹茶'?'static/samples/matcha-'+i+'.mp4?v=7c1f1799':demoMovie(p)+'#t='+act.start+','+act.end;
 }
+function demoBoard(index){
+ const film=demoFilms[demoName(state)][0];
+ return boardFrames(film,index,'样片画面');
+}
 function compareLayout(old){
  document.documentElement.classList.toggle('classic',old);
  renderHeader();
@@ -239,7 +243,7 @@ function compareLayout(old){
    document.getElementById('app').innerHTML=renderStep3();
    syncGenerationDOM();
  }
- if(state.step===4)syncPlayerDOM();
+ if(state.step===4){updateMiniPlayer();syncPlayerDOM()}
 }
 function showComparison(note){
  note.style.display='flex';
@@ -616,9 +620,32 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     /**
      * 严格零闪烁局部同步：只更新进度条 scaleX、时间码、opacity 叠化、高亮类
      */
+    function updateMiniPlayer(){
+      const panel=document.querySelector('.preview-player-panel');
+      if(!panel)return;
+      const mobile=matchMedia('(max-width:760px)').matches && !classicLayout();
+      const compact=mobile && panel.getBoundingClientRect().bottom <= document.getElementById('app-header').offsetHeight+(document.getElementById('demo-note')?.offsetHeight||0)+84;
+      panel.classList.toggle('is-mini',compact);
+      if(compact)panel.style.setProperty('--mini-top',document.getElementById('app-header').offsetHeight+(document.getElementById('demo-note')?.offsetHeight||0)+'px');
+    }
+
+    let miniFrame=0;
+    function scheduleMiniPlayer(){
+      if(state.step!==4 || miniFrame)return;
+      miniFrame=requestAnimationFrame(()=>{miniFrame=0;updateMiniPlayer()});
+    }
+    window.addEventListener('scroll',scheduleMiniPlayer,{passive:true});
+    window.addEventListener('resize',scheduleMiniPlayer);
+
+    function expandPlayer(){
+      window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+    }
+
     function syncRhythm(time,index){
       if(classicLayout())return;
       const acts=directorTimeline();
+      const strip=document.querySelector('.mini-strip');
+      if(strip)strip.style.setProperty('--progress',Math.min(1,time/15));
       document.querySelectorAll('.preview-workspace .rhythm-segment').forEach((node,i)=>{
         const progress=Math.min(1,Math.max(0,(time-acts[i].start)/acts[i].duration));
         node.style.setProperty('--played',progress);
@@ -631,6 +658,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       if(state.step!==4)return;const t=state.player.currentTime,index=getActiveShotIdx();
       syncRhythm(t,index);
       for(let i=0;i<3;i++){const fill=document.getElementById('seg-fill-'+i);if(fill)fill.style.transform=`scaleX(${Math.max(0,Math.min(1,(t-directorTimeline(state)[i].start)/directorTimeline(state)[i].duration))})`}
+      const mini=document.getElementById('mini-label');
+      if(mini)mini.textContent=`镜头 ${index+1} · ${getRhythm(state.rhythmId).roles[index]}`;
       const label=document.getElementById('player-clip-label');if(label)label.textContent=`镜头 ${index+1} · ${getRhythm(state.rhythmId).roles[index]}`;
       const time=document.getElementById('player-timecode');if(time)time.textContent=formatTimecode(t)+' / 00:15';
       const sub=document.getElementById('player-subtitle');if(sub)sub.textContent=subtitleAtTime(t);
@@ -1893,13 +1922,34 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       </div>`;
     }
 
+    function boardReference(index) {
+      const rhythm=getRhythm(state.rhythmId);
+      if(index===rhythm.productShotIndex && state.productImageUrl)
+        return {images:[state.productImageUrl],label:'商品参考'};
+      if(rhythm.id==='visual-impact' && findProduct(state.productName)?.id==='matcha-latte')
+        return boardFrames('matcha',index,'样片参考');
+      const film={'visual-impact':'pearl_milk_tea','pain-point':'coconut_latte','vibe-visit':'rose_latte'}[rhythm.id];
+      return boardFrames(film,index,'模板参考');
+    }
+
+    function boardFrames(film,index,label){
+      const count=index===1 && directorTimeline()[index].duration>=6 ? 3 : 1;
+      const images=Array.from({length:count},(_,j)=>'assets/scenes/board-'+film+'-'+index+'-'+(count===1&&index===1?1:j)+'.jpg');
+      return {images,label};
+    }
+
     function renderDirectorCard(clip, index) {
+      const ref=demoBoard(index);
+      const act=directorTimeline()[index];
+      const line=voiceActsFor(state,state.creative.voiceover)?.[index]||'';
       const duration = directorTimeline()[index].duration;
       return `<article id="director-card-${index}" class="act-linked director-card" data-act="${index}"
         onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
         onfocusin="setDirectorHover(${index})" onfocusout="setDirectorHover(null)">
         <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.stage_title || clip.role)}</span></h3>
+        <div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>
         ${renderDirectorDetails(clip,index)}
+        <div class="story-line"><span>台词 · ${act.start}–${act.end}s</span><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(line))}</p></div>
       </article>`;
     }
 
@@ -2032,7 +2082,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           </div>
 
           ${renderDirectorRhythmBar()}
-          <div class="director-grid">
+          <div class="director-grid" style="--story-cols:${directorTimeline().map(act=>act.duration+'fr').join(' ')}">
             ${dir.clips.map((clip, idx) => renderDirectorCard(clip, idx)).join('')}
           </div>
 
@@ -2052,7 +2102,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
             </div>
 
             ${renderNarrationActs()}
-            <details class="director-narration-editor"><summary>编辑整片口播</summary>
+            <details class="director-narration-editor" ${classicLayout()?'':'open'}><summary>编辑整片口播</summary>
             <textarea id="step2-voiceover" aria-label="整片口播文案" maxlength="1000" oninput="onStep2VoiceoverInput(this.value)" placeholder="输入 36–42 字连贯口播文案..." class="w-full min-h-[90px] p-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 focus:ring-[3px] focus:ring-blue-600/10 outline-none text-[15px] text-slate-900 leading-relaxed resize-y transition">${escapeHtml(state.voiceoverText)}</textarea>
             </details>
 
@@ -2138,6 +2188,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           <div class="grid grid-cols-1 lg:grid-cols-[356px_minmax(0,1fr)] gap-6 items-start">
             <!-- 左侧粘性 9:16 零闪烁手机播放器 -->
             <div class="preview-player-panel bg-white rounded-[20px] border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.04)] p-5 flex flex-col items-center">
+              <div class="mini-strip">
+                <button type="button" class="mini-expand" onclick="expandPlayer()" aria-label="返回完整播放器">
+                  <b id="mini-label"></b><span id="mini-state">${state.player.isPlaying?'正在播放':'已暂停'}</span> · 返回大屏
+                </button>
+                <button type="button" id="mini-toggle" onclick="togglePlay()" aria-label="播放或暂停">${renderPlayIconSvg(state.player.isPlaying)}</button>
+              </div>
               <div class="preview-phone-frame bg-slate-900 shadow-[0_24px_56px_rgba(15,23,42,0.22)]">
                 <div class="preview-phone-screen relative w-full overflow-hidden bg-slate-900">
                   <div class="clip-layer is-active">
@@ -2355,6 +2411,10 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const playing=state.player.isPlaying,center=document.getElementById('player-center-btn'),label=document.getElementById('player-play-label');
       if(center){center.classList.toggle('opacity-0',playing);center.classList.toggle('opacity-100',!playing);center.innerHTML=renderPlayIconSvg(playing)}
       if(label)label.textContent=playing?'暂停':'播放';syncEqualizers();
+      const mini=document.getElementById('mini-state');
+      if(mini)mini.textContent=playing?'正在播放':'已暂停';
+      const toggle=document.getElementById('mini-toggle');
+      if(toggle)toggle.innerHTML=renderPlayIconSvg(playing);
     }
 
     function showToast(message) {
@@ -2726,6 +2786,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           activeVideo.muted = playerAudioMuted();
           activeVideo.currentTime = state.player.currentTime;
           syncPlayerDOM();
+          scheduleMiniPlayer();
           break;
         }
       }
