@@ -22,3 +22,5 @@
 @media(max-width:1023px){#demo-note{top:116px}}
 @media(min-width:1024px){.preview-player-panel{top:136px}}
 @media(max-width:480px){.home-navbar+#app-shell #demo-note{top:74px}}
+
+.gen-card[data-gen-status=done] .shot-frame{filter:none;transform:none;animation:none}

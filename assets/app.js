@@ -3245,7 +3245,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function shotFrame(index){
       const src=state.clips[index]?.videoUrl || pendingShotUrl(index);
       const photo=state.productImageUrl ? getProductImgHtml() : '';
-      return photo+(src ? `<video class="shot-frame" src="${escapeHtml(src)}" muted playsinline preload="auto" aria-label="镜头 ${index+1} 预览"
+      return photo+(src ? `<video class="shot-frame" poster="static/samples/${demoFilms[demoName(state)][0]}-at-${directorTimeline()[index].start}.jpg" src="${escapeHtml(src)}" muted playsinline preload="auto" aria-label="镜头 ${index+1} 预览"
         onloadeddata="revealFrame(this)" onclick="if(this.classList.contains('revealed'))this.paused?this.play():this.pause()"></video>` : '');
     }
     function getShotVisualHtml(clip){
