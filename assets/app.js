@@ -128,7 +128,7 @@ function bindSamplePreviews(){
 }
 
     function syncSamplePlayers(allowMotion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      disposeHome?.();samplePlayer?.bind([...document.querySelectorAll('[data-sample-video]')].map(video=>[video.dataset.sampleVideo,video]));
+      if(typeof disposeHome==="function")disposeHome();samplePlayer?.bind([...document.querySelectorAll('[data-sample-video]')].map(video=>[video.dataset.sampleVideo,video]));
       homeSamplePreviewId=null;
       if(!classicLayout()){bindSamplePreviews();if(!state.step)homeCards(document.querySelector(".home-inspiration .sample-template-grid"));return}
       if(state.step===0)syncHomeSampleCards(null);
@@ -764,7 +764,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function enterWithProduct(name,style,exampleOnly=false){
       const value=(name||'').trim();if(!value)return triggerInputShake(document.getElementById('hero-capsule'));
       stopPlayer();state=createInitialState();state.productName=value;state.nameEdited=true;state.tags=inferSmartTags(value);state.isSmartInferred=true;matchProductImage();
-      if(value.includes("抹茶")){state.rhythmId="visual-impact";applyRhythmAudioDefaults()}if(style){state.rhythmId=style;applyRhythmAudioDefaults()}
+      if(!style && value.includes('抹茶'))style='visual-impact';
+      if(style){state.rhythmId=style;applyRhythmAudioDefaults()}
       state.exampleOnly=exampleOnly;state.heroInput=exampleOnly?'':value;
       state.step=state.maxStep=1;render();scrollTo({top:0,behavior:'smooth'});
     }
@@ -2085,10 +2086,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       saveCurrentDraftSilently();render();
     }
 // Edit a private copy. The saved narration and media remain untouched until submit.
-function openNarrationEditor(index=null){
+function openNarrationEditor(index=null, proposal=null){
   const project=state, creative=state.creative;
-  if(project.step!==2 || !creative || project.voiceRefreshing || project.isGeneratingCreative)return;
-  const original=creative.voiceover;
+  const step=project.step;
+  if(![2,4].includes(step)||!creative||project.voiceUpdating||project.voiceRefreshing||project.isGeneratingCreative)return;
+  const currentText=()=>step===4?project.voiceoverDraft:creative.voiceover;
+  const original=currentText();
   const lines=voiceActsFor(project,original)||['','',''];
   const part=index!==null, act=part && directorTimeline()[index];
   const initial=part?lines[index]:original;
@@ -2096,17 +2099,18 @@ function openNarrationEditor(index=null){
   dialog.className='narration-dialog';
   dialog.setAttribute('aria-labelledby','narration-heading');
   dialog.innerHTML=`<form>
-    <h3 id="narration-heading">${part?'修改镜头 '+(index+1)+' 台词':'修改整片口播'}${part?`<small>${act.start}–${act.end}s</small>`:''}</h3>
+    <h3 id="narration-heading">${part?'修改镜头 '+(index+1)+' 台词':proposal?'确认新口播':'修改整片口播'}${part?`<small>${act.start}–${act.end}s</small>`:''}</h3>
     <textarea aria-labelledby="narration-heading" rows="${part?3:5}" maxlength="1000" autofocus></textarea>
     <div class="narration-meter" aria-live="polite"></div>
     <footer><button type="button">取消</button><button type="submit">确认修改</button></footer>
   </form>`;
   const input=dialog.querySelector('textarea'),meter=dialog.querySelector('.narration-meter');
   const submit=dialog.querySelector('[type=submit]');
-  input.value=initial;
+  input.value=proposal?.voiceover??initial;
   function draft(){
     const value=input.value.trim();
-    const acts=part?lines.map((line,i)=>i===index?value:line):splitVoiceActs(value);
+    const acts=part?lines.map((line,i)=>i===index?value:line)
+      :proposal?.voiceoverActs?.join('')===value?proposal.voiceoverActs:splitVoiceActs(value);
     const text=part?acts.join(''):value;
     const stats=countVoiceoverStats(text);
     const error=!value?'请填写台词':text.length>1000?'整片口播最多 1000 字':!acts?'请补齐三幕台词':'';
@@ -2121,11 +2125,11 @@ function openNarrationEditor(index=null){
     e.preventDefault();
     const {text,acts}=draft();
     if(submit.disabled)return;
-    if(project!==state||state.step!==2||creative!==state.creative||creative.voiceover!==original){
+    if(project!==state||state.step!==step||creative!==state.creative||currentText()!==original||project.voiceUpdating||project.voiceRefreshing){
       dialog.close();showToast('口播已更新，请重新打开修改');return;
     }
     creative.voiceoverActs=acts;
-    document.getElementById('step2-voiceover').value=text;
+    project.voiceMessage='';
     editVoiceover(text);
     dialog.close();
   };
@@ -2169,11 +2173,11 @@ function enterPreview(){
       const text = state.step === 4 ? state.voiceoverDraft : state.creative.voiceover;
       const acts = voiceActsFor(state,text) || ['', '', ''];
       return `<div class="director-voice-acts" aria-label="三幕完整口播">${directorTimeline().map((act,index)=>`
-        <div class="act-linked director-voice-act" data-act="${index}" tabindex="0"
+        <button type="button" class="act-linked director-voice-act text-left" data-act="${index}" onclick="openNarrationEditor(${index})" aria-haspopup="dialog"
           onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
           onfocus="setDirectorHover(${index})" onblur="setDirectorHover(null)">
-          <span class="num">${act.start}–${act.end}s</span><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
-        </div>`).join('')}</div>`;
+          <span class="num">${act.start}–${act.end}s</span> <small class="text-blue-700">点击修改</small><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
+        </button>`).join('')}</div>`;
     }
 
     function syncDirectorNarration() {
@@ -2184,7 +2188,7 @@ function enterPreview(){
         el.textContent=acts[+el.dataset.line]||'';
       });
       document.querySelectorAll('[data-act-narration]').forEach(node => {
-        node.textContent = cleanNarrationAct(acts[Number(node.dataset.act)] || '');
+        node.textContent = cleanNarrationAct(acts[Number(node.dataset.actNarration)] || '');
       });
     }
 
@@ -2319,9 +2323,7 @@ function enterPreview(){
             </div>
 
             ${renderNarrationActs()}
-            <button class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">修改整片口播</button><details class="director-narration-editor"><summary>展开整段一起改</summary>
-            <textarea id="step2-voiceover" aria-label="整片口播文案" maxlength="1000" oninput="onStep2VoiceoverInput(this.value)" placeholder="输入 36–42 字连贯口播文案..." class="w-full min-h-[90px] p-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 focus:ring-[3px] focus:ring-blue-600/10 outline-none text-[15px] text-slate-900 leading-relaxed resize-y transition">${escapeHtml(state.voiceoverText)}</textarea>
-            </details>
+            <button id="step2-voiceover" class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">修改整片口播</button>
 
             <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
               <span class="text-xs text-slate-500">可直接点击镜头里的台词修改</span>
@@ -2477,9 +2479,7 @@ function enterPreview(){
 
                 ${renderVoicePresets()}
                 ${renderNarrationActs()}
-            <details class="director-narration-editor"><summary>编辑整片口播</summary>
-            <textarea id="voiceover-input" aria-label="整片口播文案" maxlength="1000" oninput="onStep4VoiceoverInput(this.value)" class="w-full min-h-[88px] p-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 focus:ring-[3px] focus:ring-blue-600/10 outline-none text-[15px] text-slate-900 leading-relaxed resize-y transition">${escapeHtml(state.voiceoverText)}</textarea>
-            </details>
+            <button class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">编辑整片口播</button>
 
                 <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
                   <span id="step4-vo-counter" class="num text-[13px] font-semibold inline-flex items-center gap-1.5 ${stats.isOver ? 'text-[#D97706]' : 'text-emerald-600'}">
@@ -2606,7 +2606,7 @@ function enterPreview(){
       const text=editor?state.voiceoverDraft:state.creative.voiceover;
       return `<section id="voiceover-card" class="card voiceover-card voiceover-section ${state.voiceUpdating?'is-loading':''}">
         <div class="voiceover-card-head"><h2>${editor?'整片口播与 BGM':'整片口播文案'}</h2></div>
-        <textarea id="voiceover-input" class="voiceover-input" maxlength="300" aria-label="整片口播文案" oninput="editVoiceover(this.value)">${escapeHtml(text)}</textarea>
+        <button class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">修改整片口播</button>
         <div class="voiceover-footer"><div id="voice-action-slot">${editor?renderVoiceButton():''}</div>
           <div id="voice-count" class="voice-count num ${voiceLength(text)>45?'is-long':''}" aria-live="polite">
             <span class="count-normal">${voiceCountText(text)}</span><span class="count-warning" aria-hidden="true">${voiceCountText(text)}</span></div></div>
@@ -3589,10 +3589,6 @@ function enterPreview(){
 
     function updateClipDesc(index,value){updateShotField(index,'sceneDesc',value)}
 
-    function onStep2VoiceoverInput(value){editVoiceover(value)}
-
-    function onStep4VoiceoverInput(value){editVoiceover(value)}
-
     function splitVoiceActs(text, durations = directorTimeline(state).map(act=>act.duration)){
       const points=[0,...Array.from(text.matchAll(/[，。！？；,!?.;]/g),match=>match.index+1),text.length].filter((value,index,array)=>array.indexOf(value)===index);
       let best=null,score=Infinity;
@@ -3604,17 +3600,25 @@ function enterPreview(){
 
     async function regenerateVoiceoverOnly(){
       const project=state;if(project.voiceRefreshing||project.isGeneratingCreative)return;
-      const previousText=project.voiceoverDraft,wasEditor=Boolean(project.composition);
+      const previousText=project.voiceoverDraft,step=project.step;
+      let proposal;
       project.voiceMessage='';project.voiceRefreshing=true;if(project.step===2)render();else syncVoiceCard(project);
       try{
         const revision=project.briefRevision;
         const result=await demoData('/voiceover',{...creativeParams(project),creativeTitle:project.creative.title,summary:project.creative.summary,clips:project.creative.clips.map(clip=>({sceneDesc:clip.sceneDesc}))});
         if(project.briefRevision!==revision)return;
         if(project.voiceoverDraft!==previousText){notifyProject(project,'口播已手动修改，保留你的新文案');return}
-        project.creative.voiceover=result.voiceover;project.creative.voiceoverActs=result.voiceoverActs;project.voiceoverDraft=result.voiceover;
-        if(wasEditor){const input=document.getElementById('voiceover-input');if(state===project&&input)input.value=result.voiceover;await updateVoiceover(project);syncVoiceStats()}else{project.voiceTrack=null;project.composition=null;project.maxStep=2}
-        saveCurrentDraftSilently(project);
-      }catch(error){project.voiceMessage=error.message;notifyProject(project,error.message);saveCurrentDraftSilently(project)}finally{project.voiceRefreshing=false;if(state===project&&project.step===2)render();else syncVoiceCard(project)}
+        if(state!==project||project.step!==step)return;
+        if(!result.voiceover?.trim()||result.voiceover.trim()===previousText.trim()){
+          notifyProject(project,'没有生成不同的口播，已保留原稿');return;
+        }
+        proposal=result;
+      }catch(error){project.voiceMessage=error.message;notifyProject(project,error.message)}
+      finally{
+        project.voiceRefreshing=false;
+        if(state===project&&project.step===2)render();else syncVoiceCard(project);
+      }
+      if(proposal)openNarrationEditor(null,proposal);
     }
 
     function regenerateVoiceoverInStep4(){return regenerateVoiceoverOnly()}
