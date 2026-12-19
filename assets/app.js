@@ -2086,27 +2086,50 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       saveCurrentDraftSilently();render();
     }
 // Edit a private copy. The saved narration and media remain untouched until submit.
-function openNarrationEditor(index=null, proposal=null){
+function openNarrationEditor(index=null, proposal=null, trigger=null){
   const project=state, creative=state.creative;
   const step=project.step;
   if(![2,4].includes(step)||!creative||project.voiceUpdating||project.voiceRefreshing||project.isGeneratingCreative)return;
   const currentText=()=>step===4?project.voiceoverDraft:creative.voiceover;
   const original=currentText();
   const lines=voiceActsFor(project,original)||['','',''];
-  const part=index!==null, act=part && directorTimeline()[index];
+  const part=index!==null;
+  const pending=document.querySelector('.line-editor');
+  if(pending){
+    const field=pending.querySelector('textarea');
+    if(field.value!==field.defaultValue){
+      field.focus();showToast('请先保存或取消正在修改的台词');return;
+    }
+    pending.querySelector('[type=button]').click();
+  }
   const initial=part?lines[index]:original;
-  const dialog=document.createElement('dialog');
-  dialog.className='narration-dialog';
-  dialog.setAttribute('aria-labelledby','narration-heading');
-  dialog.innerHTML=`<form>
-    <h3 id="narration-heading">${part?'修改镜头 '+(index+1)+' 台词':proposal?'确认新口播':'修改整片口播'}${part?`<small>${act.start}–${act.end}s</small>`:''}</h3>
-    <textarea aria-labelledby="narration-heading" rows="${part?3:5}" maxlength="1000" autofocus></textarea>
-    <div class="narration-meter" aria-live="polite"></div>
-    <footer><button type="button">取消</button><button type="submit">确认修改</button></footer>
-  </form>`;
+  const dialog=document.createElement(part?'div':'dialog');
+  if(part){
+    dialog.className='line-editor';
+    dialog.innerHTML=`<form class="director-summary-editor">
+      <textarea rows="2" maxlength="1000" aria-label="镜头 ${index+1} 台词"></textarea>
+      <span class="narration-meter" role="status"></span>
+      <div><button type="button">取消</button><button type="submit">保存台词</button></div>
+    </form>`;
+  }else{
+    dialog.className='narration-dialog';
+    dialog.setAttribute('aria-labelledby','narration-heading');
+    dialog.innerHTML=`<form>
+      <h3 id="narration-heading">${proposal?'确认新口播':'修改整片口播'}</h3>
+      <textarea aria-labelledby="narration-heading" rows="5" maxlength="1000" autofocus></textarea>
+      <div class="narration-meter" aria-live="polite"></div>
+      <footer><button type="button">取消</button><button type="submit">确认修改</button></footer>
+    </form>`;
+  }
+  function closeEditor(){
+    if(!part){dialog.close();return}
+    dialog.remove();
+    trigger.setAttribute('aria-expanded','false');
+    trigger.focus({preventScroll:true});
+  }
   const input=dialog.querySelector('textarea'),meter=dialog.querySelector('.narration-meter');
   const submit=dialog.querySelector('[type=submit]');
-  input.value=proposal?.voiceover??initial;
+  input.defaultValue=proposal?.voiceover??initial;
   function draft(){
     const value=input.value.trim();
     const acts=part?lines.map((line,i)=>i===index?value:line)
@@ -2114,28 +2137,40 @@ function openNarrationEditor(index=null, proposal=null){
     const text=part?acts.join(''):value;
     const stats=countVoiceoverStats(text);
     const error=!value?'请填写台词':text.length>1000?'整片口播最多 1000 字':!acts?'请补齐三幕台词':'';
+    meter.hidden=part&&!error&&!stats.isOver;
     meter.textContent=error||`整片 ${stats.chars} 字 · 约 ${stats.sec} 秒${stats.isOver?' · 略超 15 秒':''}`;
     meter.classList.toggle('is-long',!!error||stats.isOver);
     submit.disabled=!!error||value===initial.trim();
     return {text,acts};
   }
   input.oninput=draft;
-  dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+  dialog.querySelector('[type=button]').onclick=()=>closeEditor();
   dialog.querySelector('form').onsubmit=e=>{
     e.preventDefault();
     const {text,acts}=draft();
     if(submit.disabled)return;
     if(project!==state||state.step!==step||creative!==state.creative||currentText()!==original||project.voiceUpdating||project.voiceRefreshing){
-      dialog.close();showToast('口播已更新，请重新打开修改');return;
+      closeEditor();showToast('口播已更新，请重新打开修改');return;
     }
     creative.voiceoverActs=acts;
     project.voiceMessage='';
     editVoiceover(text);
-    dialog.close();
+    closeEditor();
   };
-  dialog.onclose=()=>dialog.remove();
-  document.body.append(dialog);
-  draft();dialog.showModal();
+  draft();
+  if(part){
+    trigger.after(dialog);
+    trigger.setAttribute('aria-expanded','true');
+    dialog.onkeydown=e=>{
+      if(e.key==='Escape'&&!e.isComposing){e.preventDefault();e.stopPropagation();closeEditor()}
+    };
+    input.focus({preventScroll:true});
+    dialog.scrollIntoView({block:'nearest',inline:'nearest'});
+  }else{
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
 }
 
     function shotThumbnail(index){
@@ -2158,10 +2193,10 @@ function enterPreview(){
         <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.stage_title || clip.role)}</span></h3>
         ${imageGenerationEnabled?`<div id="board-panel-${index}">${boardPanel(index)}</div>`:`<div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>`}
         ${renderDirectorDetails(clip,index)}
-        <button type="button" class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}" onclick="openNarrationEditor(${index})" aria-haspopup="dialog">
+        <div class="line-slot"><button type="button" class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}" onclick="openNarrationEditor(${index},null,this)" aria-expanded="false">
           <span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span>
           <span class="line-copy" data-line="${index}">${escapeHtml(line)}</span>
-        </button>
+        </button></div>
       </article>`;
     }
 
@@ -2173,11 +2208,11 @@ function enterPreview(){
       const text = state.step === 4 ? state.voiceoverDraft : state.creative.voiceover;
       const acts = voiceActsFor(state,text) || ['', '', ''];
       return `<div class="director-voice-acts" aria-label="三幕完整口播">${directorTimeline().map((act,index)=>`
-        <button type="button" class="act-linked director-voice-act text-left" data-act="${index}" onclick="openNarrationEditor(${index})" aria-haspopup="dialog"
+        <div class="line-slot"><button type="button" class="act-linked director-voice-act text-left" data-act="${index}" onclick="openNarrationEditor(${index},null,this)" aria-expanded="false"
           onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
           onfocus="setDirectorHover(${index})" onblur="setDirectorHover(null)">
           <span class="num">${act.start}–${act.end}s</span> <small class="text-blue-700">点击修改</small><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
-        </button>`).join('')}</div>`;
+        </button></div>`).join('')}</div>`;
     }
 
     function syncDirectorNarration() {
@@ -3599,6 +3634,8 @@ function enterPreview(){
     function voiceActsFor(project,text){return project.creative?.voiceoverActs?.join('')===text?project.creative.voiceoverActs:splitVoiceActs(text,directorTimeline(project).map(act=>act.duration))}
 
     async function regenerateVoiceoverOnly(){
+      const editing=document.querySelector('.line-editor textarea');
+      if(editing){editing.focus();showToast('请先保存或取消正在修改的台词');return}
       const project=state;if(project.voiceRefreshing||project.isGeneratingCreative)return;
       const previousText=project.voiceoverDraft,step=project.step;
       let proposal;
