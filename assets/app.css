@@ -35,6 +35,23 @@
 @media(max-width:480px){.home-navbar+#app-shell #demo-note{top:74px}}
 
 .gen-card[data-gen-status=done] .shot-frame{filter:none;transform:none;animation:none}
+html:not(.classic) .story-line{cursor:pointer;text-align:left;width:100%;font-weight:400}
+.story-line .line-copy{display:block;white-space:pre-wrap;font:inherit;color:inherit}
+html:not(.classic) .director-narration-editor:has(#step2-voiceover),.classic .edit-all-lines{display:none}
+.edit-all-lines{font-size:14px;color:#1d4ed8;min-height:36px;font-weight:500}
+.narration-dialog{margin:auto;padding:24px;width:min(460px,calc(100vw - 32px));max-height:90dvh;border:none;border-radius:22px;background:white;color:#0f172a;box-shadow:0 20px 80px #0f255d24}
+.narration-dialog::backdrop{background:#0f172a52;backdrop-filter:blur(6px)}
+.narration-dialog h3{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:700}
+.narration-dialog small,.narration-meter{font-size:13px;color:#64748b;font-weight:500;font-variant-numeric:tabular-nums}
+.narration-dialog textarea{display:block;width:100%;margin:18px 0 8px;padding:14px;resize:vertical;border-radius:14px;font:inherit;font-size:16px;line-height:1.65;color:#1e293b;border:1px solid #d8e1f1}
+.narration-dialog textarea:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px #2563eb15}
+.narration-meter{text-align:right}
+.narration-meter.is-long{color:#b45309}
+.narration-dialog footer{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+.narration-dialog button{padding:0 18px;min-height:42px;border-radius:12px;font-size:14px;font-weight:600;color:#475569;background:#f1f5f9}
+.narration-dialog button[type=submit]{background:#1d4ed8;color:white}
+.narration-dialog button:disabled{opacity:.45;cursor:default}
+.narration-dialog button:enabled:active{transform:scale(.98)}
 #app-shell #demo-note,.home-navbar+#app-shell #demo-note{position:fixed;inset:auto 18px 16px auto;transform:none;background:#eff6ffeb;border-radius:30px;padding:3px;box-shadow:0 3px 16px #15265d20;z-index:31}
 #demo-note>span{display:none}
 #app-shell #demo-note button{padding:3px 11px;font-size:12px}

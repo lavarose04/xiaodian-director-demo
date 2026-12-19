@@ -2038,50 +2038,63 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       creativeHistory.delete(state);
       saveCurrentDraftSilently();render();
     }
-    function editAct(index,input){
-      const acts=voiceActsFor(state,state.creative.voiceover)||['','',''];
-      const updated=[...acts];
-      updated[index]=input.value;
-      const full=updated.join('');
-      if(full.length>1000){input.value=acts[index];return showToast('整片口播最多 1000 字')}
-      state.creative.voiceoverActs=updated;
-      document.getElementById('step2-voiceover').value=full;
-      editVoiceover(full);
-      fitLine(input);
+// Edit a private copy. The saved narration and media remain untouched until submit.
+function openNarrationEditor(index=null){
+  const project=state, creative=state.creative;
+  if(project.step!==2 || !creative || project.voiceRefreshing || project.isGeneratingCreative)return;
+  const original=creative.voiceover;
+  const lines=voiceActsFor(project,original)||['','',''];
+  const part=index!==null, act=part && directorTimeline()[index];
+  const initial=part?lines[index]:original;
+  const dialog=document.createElement('dialog');
+  dialog.className='narration-dialog';
+  dialog.setAttribute('aria-labelledby','narration-heading');
+  dialog.innerHTML=`<form>
+    <h3 id="narration-heading">${part?'修改镜头 '+(index+1)+' 台词':'修改整片口播'}${part?`<small>${act.start}–${act.end}s</small>`:''}</h3>
+    <textarea aria-labelledby="narration-heading" rows="${part?3:5}" maxlength="1000" autofocus></textarea>
+    <div class="narration-meter" aria-live="polite"></div>
+    <footer><button type="button">取消</button><button type="submit">确认修改</button></footer>
+  </form>`;
+  const input=dialog.querySelector('textarea'),meter=dialog.querySelector('.narration-meter');
+  const submit=dialog.querySelector('[type=submit]');
+  input.value=initial;
+  function draft(){
+    const value=input.value.trim();
+    const acts=part?lines.map((line,i)=>i===index?value:line):splitVoiceActs(value);
+    const text=part?acts.join(''):value;
+    const stats=countVoiceoverStats(text);
+    const error=!value?'请填写台词':text.length>1000?'整片口播最多 1000 字':!acts?'请补齐三幕台词':'';
+    meter.textContent=error||`整片 ${stats.chars} 字 · 约 ${stats.sec} 秒${stats.isOver?' · 略超 15 秒':''}`;
+    meter.classList.toggle('is-long',!!error||stats.isOver);
+    submit.disabled=!!error||value===initial.trim();
+    return {text,acts};
+  }
+  input.oninput=draft;
+  dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+  dialog.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    const {text,acts}=draft();
+    if(submit.disabled)return;
+    if(project!==state||state.step!==2||creative!==state.creative||creative.voiceover!==original){
+      dialog.close();showToast('口播已更新，请重新打开修改');return;
     }
-    function fitLine(el){
-      el.style.height='auto';
-      el.style.height=el.scrollHeight+'px';
-    }
+    creative.voiceoverActs=acts;
+    document.getElementById('step2-voiceover').value=text;
+    editVoiceover(text);
+    dialog.close();
+  };
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  draft();dialog.showModal();
+}
+
     function shotThumbnail(index){
   const ref=demoBoard(index);
   return `<img class="shot-thumb" alt="" src="${state.creative.clips[index].tweakNote?'assets/scenes/retake-'+demoFilms[demoName(state)][0]+'-'+index+'.jpg':ref.images[Math.floor(ref.images.length/2)]}">`;
 }
 function enterPreview(){
-      const animate=!classicLayout()&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const tiles=animate?[...document.querySelectorAll('.gen-visual-inner')].map(node=>{
-        const frame=document.createElement('canvas');
-        frame.width=180;frame.height=320;
-        const video=node.querySelector('video');
-        const source=video?.readyState>=2?video:node.querySelector('img');
-        if(!source)return null;
-        try{frame.getContext('2d').drawImage(source,0,0,180,320)}catch{return null}
-        return {frame,rect:node.getBoundingClientRect()};
-      }).filter(Boolean):[];
       goToStep(4);
-      const player=activeVideo;
-      if(!tiles.length){player?.play().catch(()=>{});return}
-      window.scrollTo({top:0,behavior:'instant'});
-      const target=player.getBoundingClientRect();
-      const motions=tiles.map(({frame,rect},i)=>{
-        frame.className='merge-tile';
-        Object.assign(frame.style,{left:target.left+'px',top:target.top+'px',width:target.width+'px',height:target.height+'px'});
-        document.body.append(frame);
-        const y=Math.max(80,Math.min(innerHeight-130,rect.top));
-        const move=frame.animate([{transform:`translate(${rect.left-target.left}px,${y-target.top}px) scale(${rect.width/target.width})`,opacity:.86},{transform:'none',opacity:1,offset:.78},{opacity:0}],{duration:460,delay:90*i,fill:'both',easing:'cubic-bezier(.22,1,.36,1)'});
-        return move.finished.finally(()=>frame.remove());
-      });
-      Promise.allSettled(motions).then(()=>{if(activeVideo===player&&player.paused)player.play().catch(()=>{})});
+      activeVideo?.play().catch(()=>{});
     }
 
     function renderDirectorCard(clip, index) {
@@ -2095,7 +2108,10 @@ function enterPreview(){
         <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.stage_title || clip.role)}</span></h3>
         <div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>
         ${renderDirectorDetails(clip,index)}
-        <label class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}"><span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span><textarea rows="1" aria-label="镜头 ${index+1} 台词" data-line="${index}" oninput="editAct(${index},this)">${escapeHtml(line)}</textarea></label>
+        <button type="button" class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}" onclick="openNarrationEditor(${index})" aria-haspopup="dialog">
+          <span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span>
+          <span class="line-copy" data-line="${index}">${escapeHtml(line)}</span>
+        </button>
       </article>`;
     }
 
@@ -2119,8 +2135,7 @@ function enterPreview(){
       const text = state.step === 4 ? state.voiceoverDraft : state.creative.voiceover;
       const acts = voiceActsFor(state,text) || ['', '', ''];
       document.querySelectorAll('[data-line]').forEach(el=>{
-        if(document.activeElement!==el)el.value=acts[+el.dataset.line]||'';
-        fitLine(el);
+        el.textContent=acts[+el.dataset.line]||'';
       });
       document.querySelectorAll('[data-act-narration]').forEach(node => {
         node.textContent = cleanNarrationAct(acts[Number(node.dataset.act)] || '');
@@ -2254,7 +2269,7 @@ function enterPreview(){
             </div>
 
             ${renderNarrationActs()}
-            <details class="director-narration-editor"><summary>展开整段一起改</summary>
+            <button class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">修改整片口播</button><details class="director-narration-editor"><summary>展开整段一起改</summary>
             <textarea id="step2-voiceover" aria-label="整片口播文案" maxlength="1000" oninput="onStep2VoiceoverInput(this.value)" placeholder="输入 36–42 字连贯口播文案..." class="w-full min-h-[90px] p-3.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 focus:ring-[3px] focus:ring-blue-600/10 outline-none text-[15px] text-slate-900 leading-relaxed resize-y transition">${escapeHtml(state.voiceoverText)}</textarea>
             </details>
 
