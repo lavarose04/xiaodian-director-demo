@@ -25,9 +25,9 @@ const RHYTHM_TEMPLATES = [
           item={...item,productId:'matcha-latte',videoUrl:'static/samples/matcha.mp4',poster:'assets/presets/matcha-latte.jpg',version:'7c1f1799'};
         }
         const rhythm=getRhythm(item.rhythmId),product=PRODUCTS.find(p=>p.id===item.productId),home=context==='home',active=!home&&state.rhythmId===item.rhythmId;
-        return `<article class="sample-template ${active?'is-selected':''}" data-sample-id="${item.rhythmId}" ${home?`onpointerenter="previewHomeSample('${item.rhythmId}',event)" onpointerleave="leaveHomeSample('${item.rhythmId}',event)" onfocusin="previewHomeSample('${item.rhythmId}',event)" onfocusout="leaveHomeSample('${item.rhythmId}',event)"`:''}>
+        return `<article class="sample-template ${active?'is-selected':''}" data-sample-id="${item.rhythmId}" ${home&&classicLayout()?`onpointerenter="previewHomeSample('${item.rhythmId}',event)" onpointerleave="leaveHomeSample('${item.rhythmId}',event)" onfocusin="previewHomeSample('${item.rhythmId}',event)" onfocusout="leaveHomeSample('${item.rhythmId}',event)"`:''}>
           <div class="sample-media" style="--sample-poster:url('${escapeHtml(sampleAssetUrl(item,'poster'))}')">
-            <button type="button" class="sample-select-surface" onclick="${home?'previewHomeSample':'selectSampleTemplate'}('${item.rhythmId}',event)" aria-label="预览${rhythm.name}样片" aria-pressed="${active}">
+            <button type="button" class="sample-select-surface" ${classicLayout()?`onclick="${home?'previewHomeSample':'selectSampleTemplate'}('${item.rhythmId}',event)"`:''} aria-label="预览${rhythm.name}样片" aria-pressed="${active}">
               ${item.available?`<video data-sample-video="${item.rhythmId}" src="${escapeHtml(sampleAssetUrl(item,'videoUrl'))}" poster="${escapeHtml(sampleAssetUrl(item,'poster'))}" muted loop playsinline preload="none" aria-label="${product?.name||'饮品'}15秒标杆样片"></video>`:`<img src="${escapeHtml(sampleAssetUrl(item,'poster'))}" alt="${product?.name||'饮品'}样片封面" />`}
               ${home&&item.available?`<img class="sample-static-poster" src="${escapeHtml(sampleAssetUrl(item,'poster'))}" alt="" aria-hidden="true" />`:''}
               ${sampleStrip(item)}<span class="sample-product-label">示例 · ${escapeHtml(product?.name||'饮品')}</span>
@@ -86,10 +86,51 @@ const RHYTHM_TEMPLATES = [
       samplePlayer?.stop();
       syncHomeSampleCards(null);
     }
+    // Playback is transient. Only the footer button commits a rhythm.
+let sampleHoverTimer;
+function stopSamplePreview(){
+ clearTimeout(sampleHoverTimer);
+ homeSamplePreviewId=null;
+ samplePlayer?.stop();
+ document.querySelectorAll('[data-sample-id]').forEach(card=>{
+   updateSampleIndicators({id:card.dataset.sampleId,playing:false,muted:true});
+ });
+}
+function bindSamplePreviews(){
+ stopSamplePreview();
+ const grid=document.querySelector('.sample-template-grid');
+ if(!grid)return;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ grid.onscroll=()=>{if(!matchMedia('(hover: hover)').matches)stopSamplePreview()};
+ grid.querySelectorAll('[data-sample-id]').forEach(card=>{
+   const id=card.dataset.sampleId;
+   const surface=card.querySelector('.sample-select-surface');
+   const play=()=>{
+     if(!card.isConnected||document.hidden||!samplePlayer?.videos.has(id))return;
+     homeSamplePreviewId=id;
+     samplePlayer.videos.get(id).playbackRate=1;
+     void samplePlayer.select(id,true);
+   };
+   card.onfocusout=e=>{if(!card.contains(e.relatedTarget)&&!card.matches(':hover')&&homeSamplePreviewId===id)stopSamplePreview()};
+   card.onpointerenter=e=>{
+     if(e.pointerType!=='mouse'||reduce.matches||homeSamplePreviewId===id)return;
+     stopSamplePreview();
+     sampleHoverTimer=setTimeout(play,150);
+   };
+   card.onpointerleave=e=>{if(e.pointerType==='mouse')stopSamplePreview()};
+   surface.onclick=e=>{
+     if(e.detail&&e.pointerType!=='touch'&&matchMedia('(hover: hover)').matches&&!reduce.matches)return;
+     const wasPlaying=homeSamplePreviewId===id&&!samplePlayer.videos.get(id)?.paused;
+     stopSamplePreview();
+     if(!wasPlaying)play();
+   };
+ });
+}
+
     function syncSamplePlayers(allowMotion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      samplePlayer?.bind([...document.querySelectorAll('[data-sample-video]')].map(video=>[video.dataset.sampleVideo,video]));
+      disposeHome?.();samplePlayer?.bind([...document.querySelectorAll('[data-sample-video]')].map(video=>[video.dataset.sampleVideo,video]));
       homeSamplePreviewId=null;
-      if(!classicLayout())return bindDemoSamples();
+      if(!classicLayout()){bindSamplePreviews();if(!state.step)homeCards(document.querySelector(".home-inspiration .sample-template-grid"));return}
       if(state.step===0)syncHomeSampleCards(null);
       else if(state.step===1)samplePlayer?.select(state.rhythmId,allowMotion&&!document.hidden);
     }
@@ -113,7 +154,7 @@ const RHYTHM_TEMPLATES = [
     function useSampleTemplate(id) {
       const sample=SAMPLE_TEMPLATES.find(t=>t.rhythmId===id);if(!sample)return;
       const product=PRODUCTS.find(p=>p.id===sample.productId);if(!product)return;
-      enterWithProduct(product.name);state.rhythmId=id;applyRhythmAudioDefaults();render();
+      if(!classicLayout())return adoptStyle(id,product.name);enterWithProduct(product.name);state.rhythmId=id;applyRhythmAudioDefaults();render();
     }
 
     function onStorePromoInput(value){state.storePromo=value.slice(0,100);invalidateBrief();saveCurrentDraftSilently()}
@@ -246,8 +287,9 @@ function demoBoard(index){
  return boardFrames(film,index,'样片画面');
 }
 function compareLayout(old){
- stopDemoSample();
+ stopSamplePreview();
  document.documentElement.classList.toggle('classic',old);
+ if(!state.step){render();return}
  const grid=document.querySelector('.sample-template-grid');
  if(grid){
    grid.outerHTML=renderSampleTemplates(grid.dataset.sampleContext);
@@ -267,47 +309,6 @@ function showComparison(note){
  note.innerHTML='<span>'+(state.step?'流程演示 · 预录样片':'交互对比')+'</span><div role="group" aria-label="对比新旧方案"><button data-layout="old" onclick="compareLayout(true)" aria-pressed="'+classicLayout()+'">旧版</button><button data-layout="new" onclick="compareLayout(false)" aria-pressed="'+!classicLayout()+'">新版</button></div>';
 }
 
-// Playback is transient. Only the footer button commits a rhythm.
-let sampleHoverTimer;
-function stopDemoSample(){
- clearTimeout(sampleHoverTimer);
- homeSamplePreviewId=null;
- samplePlayer?.stop();
- document.querySelectorAll('[data-sample-id]').forEach(card=>{
-   updateSampleIndicators({id:card.dataset.sampleId,playing:false,muted:true});
- });
-}
-function bindDemoSamples(){
- stopDemoSample();
- const grid=document.querySelector('.sample-template-grid');
- if(!grid)return;
- const reduce=matchMedia('(prefers-reduced-motion: reduce)');
- grid.onscroll=()=>{if(!matchMedia('(hover: hover)').matches)stopDemoSample()};
- grid.querySelectorAll('[data-sample-id]').forEach(card=>{
-   const id=card.dataset.sampleId;
-   const surface=card.querySelector('.sample-select-surface');
-   const play=()=>{
-     if(!card.isConnected||document.hidden||!samplePlayer?.videos.has(id))return;
-     homeSamplePreviewId=id;
-     samplePlayer.videos.get(id).playbackRate=1;
-     void samplePlayer.select(id,true);
-   };
-   card.onfocusin=null;
-   card.onfocusout=e=>{if(!card.contains(e.relatedTarget)&&!card.matches(':hover')&&homeSamplePreviewId===id)stopDemoSample()};
-   card.onpointerenter=e=>{
-     if(e.pointerType!=='mouse'||reduce.matches||homeSamplePreviewId===id)return;
-     stopDemoSample();
-     sampleHoverTimer=setTimeout(play,150);
-   };
-   card.onpointerleave=e=>{if(e.pointerType==='mouse')stopDemoSample()};
-   surface.onclick=e=>{
-     if(e.detail&&e.pointerType!=='touch'&&matchMedia('(hover: hover)').matches&&!reduce.matches)return;
-     const wasPlaying=homeSamplePreviewId===id&&!samplePlayer.videos.get(id)?.paused;
-     stopDemoSample();
-     if(!wasPlaying)play();
-   };
- });
-}
 
 function imageArgs(project,index){return {productName:project.productName,imageUrl:project.productImageUrl,useSampleImage:project.isSampleImage,cropCenter:project.imageCropSource===project.productImageUrl?(project.imageCropCenter??.5):.5,rhythmId:project.rhythmId}}
 
@@ -756,10 +757,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
      */
 
 
-    function enterWithProduct(name){
+    function enterWithProduct(name,style,exampleOnly=false){
       const value=(name||'').trim();if(!value)return triggerInputShake(document.getElementById('hero-capsule'));
       stopPlayer();state=createInitialState();state.productName=value;state.nameEdited=true;state.tags=inferSmartTags(value);state.isSmartInferred=true;matchProductImage();
-      if(value.includes("抹茶")){state.rhythmId="visual-impact";applyRhythmAudioDefaults()}state.step=state.maxStep=1;render();scrollTo({top:0,behavior:'smooth'});
+      if(value.includes("抹茶")){state.rhythmId="visual-impact";applyRhythmAudioDefaults()}if(style){state.rhythmId=style;applyRhythmAudioDefaults()}
+      state.exampleOnly=exampleOnly;state.heroInput=exampleOnly?'':value;
+      state.step=state.maxStep=1;render();scrollTo({top:0,behavior:'smooth'});
     }
 
     function handleHeroSubmit(e) {
@@ -2913,6 +2916,7 @@ function enterPreview(){
     }
 
     function render() {
+      disposeHome?.();
       stopBgmPreview();
       samplePlayer?.stop();
       const previousRhythm = [...document.querySelectorAll('.rhythm-segment')].map(node => node.getBoundingClientRect());
@@ -2925,8 +2929,13 @@ function enterPreview(){
 
       app.querySelector('.product-crop-stage')?.cropResizeObserver?.disconnect();
       switch (state.step) {
-        case 0: app.innerHTML = renderHome(); break;
-        case 1: app.innerHTML = renderStep1(); break;
+        case 0: app.innerHTML = renderHome();if(!classicLayout())homeSetup();break;
+        case 1: app.innerHTML = renderStep1();
+          if(state.exampleOnly){
+            const field=document.getElementById('step1-product-input');
+            field.insertAdjacentHTML('afterend','<p class="example-help">已填入示例，可以改成你的新品</p>');
+            field.addEventListener('input',()=>{state.exampleOnly=false;app.querySelector('.example-help')?.remove()},{once:true});
+          }break;
         case 2: app.innerHTML = renderStep2(); syncDirectorNarration(); break;
         case 3: app.innerHTML = renderStep3(); break;
         case 4: {
@@ -3245,6 +3254,12 @@ function enterPreview(){
         </div>
       `;
       const modal = document.getElementById('settings-modal');
+      if(matchMedia('(max-width: 760px)').matches){
+        const compare=document.createElement('div');compare.className='demo-note compare-mobile';
+        showComparison(compare);compare.firstElementChild.textContent='界面对比';
+        compare.querySelectorAll('button').forEach(b=>b.onclick=()=>{closeSettingsModal();compareLayout(b.dataset.layout==='old')});
+        body.lastElementChild.before(compare);
+      }
       openDialog('settings-modal');
     }
 
@@ -3626,7 +3641,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       } catch {showToast('商品图未加载，请刷新页面重试')}
       
       try{SAMPLE_TEMPLATES=await demoData('/samples')}catch{showToast('样片暂未加载，可继续创作')}
-      document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!classicLayout())stopDemoSample();else if(state.step===0)leaveHomeSample();else samplePlayer?.stop()}else if(state.step===0||state.step===1)syncSamplePlayers()});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!classicLayout())stopSamplePreview();else if(state.step===0)leaveHomeSample();else samplePlayer?.stop()}else if(state.step===0||state.step===1)syncSamplePlayers()});
       document.addEventListener('click',closeAccountPopover);
       document.addEventListener('keydown',e=>{
         const modal=document.querySelector('[role=dialog].is-open');
@@ -3642,3 +3657,97 @@ document.addEventListener('DOMContentLoaded',async()=>{
       
       render();
     });
+
+// Homepage only. Keep the existing editor and the comparison layout independent.
+let introShown=false, disposeHome;
+function homeSetup(){
+ const root=document.querySelector('.home-gradient');
+ root.classList.remove('view-enter');
+ if(!introShown)root.classList.add('intro');
+ introShown=true;
+ const form=root.querySelector('form'),input=form.querySelector('input');
+ const arrow='<span class="go-arrow" aria-hidden="true">→</span>';
+ form.querySelector('button').innerHTML='开始创作 '+arrow;
+ root.querySelector('.demo-entry').nextElementSibling.remove();
+ root.querySelector('.demo-entry').outerHTML=`<div class="home-examples">
+ <p id="name-warning" role="alert" hidden>先写一个新品名，或点下面的例子</p>
+ <div class="quick-drinks">${[['matcha-latte','千目抹茶'],['coconut-latte','生椰拿铁'],['pearl-milk-tea','珍珠奶茶']].map(([id,name])=>`<button><img alt="" src="assets/presets/${id}.jpg">${name}</button>`).join('')}</div>
+ <div class="demo-caption">互动演示 · 不上传图片，不调用 AI <button onclick="openMatchaFilm()">▶ 看抹茶样片</button></div></div>`;
+ const warning=root.querySelector('#name-warning');
+ input.setAttribute('aria-describedby',warning.id);
+ input.addEventListener('input',()=>{warning.hidden=true;input.removeAttribute('aria-invalid');root.classList.remove('needs-name')});
+ root.querySelectorAll('.quick-drinks button').forEach(btn=>btn.onclick=()=>{
+   input.value=btn.textContent;input.dispatchEvent(new Event('input'));input.focus();
+ });
+ form.onsubmit=e=>{
+   e.preventDefault();
+   if(input.value.trim())return enterWithProduct(input.value);
+   warning.hidden=false;input.setAttribute('aria-invalid','true');input.focus();
+   root.classList.remove('needs-name');void form.offsetWidth;root.classList.add('needs-name');
+ };
+ root.querySelector('.home-inspiration').insertAdjacentHTML('afterend','<div class="home-steps"><strong>4 步就出片</strong>写新品名 <span>→</span> 确认 3 个镜头 <span>→</span> 自动拍 <span>→</span> 导出</div>');
+}
+function adoptStyle(id,example){
+ const name=state.heroInput.trim();
+ enterWithProduct(name||example,id,!name);
+}
+function openMatchaFilm(){
+ stopSamplePreview();
+ const dlg=document.createElement('dialog');
+ dlg.className='matcha-film';
+ dlg.innerHTML=`<button class="close-film" aria-label="关闭" autofocus>×</button>
+ <video src="static/samples/matcha.mp4?v=7c1f1799" playsinline controls autoplay></video>
+ <button class="film-cta">用这个风格拍我的新品 →</button>`;
+ document.body.append(dlg);dlg.showModal();
+ dlg.querySelector('.close-film').onclick=()=>dlg.close();
+ dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+ dlg.querySelector('.film-cta').onclick=()=>{dlg.close();adoptStyle('visual-impact','千目抹茶')};
+ dlg.onclose=()=>{dlg.querySelector('video').pause();dlg.remove();document.querySelector('.home-inspiration .sample-template-grid')?.resume?.()};
+}
+function homeCards(grid){
+ const cards=[...grid.children],touch=matchMedia('(hover:none)').matches;
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ if(!cards.length)return;
+ const dots=document.createElement('div');dots.className='sample-dots';
+ grid.parentElement.querySelector('.sample-dots')?.remove();
+ grid.after(dots);
+ let timer,observer;
+ cards.forEach((card,i)=>{
+   const id=card.dataset.sampleId,video=card.querySelector('video');
+   const use=card.querySelector('.sample-use-button'),surface=card.querySelector('.sample-select-surface');
+   use.innerHTML='做同款 <span class="go-arrow" aria-hidden="true">→</span>';
+   use.onclick=null;use.setAttribute('aria-label',card.querySelector('h3').textContent+'，做同款');
+   surface.onclick=null;surface.tabIndex=-1;surface.setAttribute('aria-hidden','true');
+   card.onclick=e=>{
+     if(e.target.closest('.sample-audio-button'))return;
+     if(reduced&&e.target.closest('.sample-play-state')){
+       const playing=samplePlayer.activeId===id;
+       stopSamplePreview();if(!playing){homeSamplePreviewId=id;samplePlayer.select(id,true)}
+       return;
+     }
+     useSampleTemplate(id);
+   };
+   const dot=document.createElement('button');dot.setAttribute('aria-label',card.querySelector('h3').textContent);
+   dot.onclick=()=>grid.scrollTo({left:card.offsetLeft-cards[0].offsetLeft,behavior:reduced?'instant':'smooth'});
+   dots.append(dot);
+   if(!video)return;
+   const bar=surface.querySelector('.sample-elapsed')||document.createElement('span');bar.className='sample-elapsed';surface.append(bar);
+   video.ontimeupdate=()=>bar.style.transform='scaleX('+(video.currentTime/(video.duration||15))+')';
+ });
+ function center(){
+   if(!grid.isConnected||classicLayout())return;
+   const bounds=grid.getBoundingClientRect(),mid=(bounds.left+bounds.right)/2;
+   const distance=c=>Math.abs(c.getBoundingClientRect().left+c.offsetWidth/2-mid);
+   const closest=cards.reduce((a,b)=>distance(a)<=distance(b)?a:b);
+   [...dots.children].forEach((dot,i)=>dot.setAttribute('aria-current',String(cards[i]===closest)));
+   if(!touch||reduced||document.hidden||document.querySelector('dialog[open],#settings-modal[open]'))return;
+   if(Math.min(bounds.bottom,innerHeight)-Math.max(bounds.top,0)<bounds.height*.48){stopSamplePreview();return}
+   const id=closest.dataset.sampleId;
+   if(samplePlayer.activeId!==id){stopSamplePreview();homeSamplePreviewId=id;samplePlayer.select(id,true)}
+ }
+ grid.resume=center;
+ grid.onscroll=()=>{clearTimeout(timer);if(touch&&samplePlayer.activeId)stopSamplePreview();timer=setTimeout(center,110)};
+ if(touch){observer=new IntersectionObserver(center,{threshold:[0,.48,.55,1]});observer.observe(grid)}
+ center();
+ disposeHome=()=>{clearTimeout(timer);observer?.disconnect();grid.onscroll=null;disposeHome=null};
+}
