@@ -4,6 +4,17 @@
 .demo-entry{display:inline-flex;align-items:center;gap:8px;background:#ffffffdb;padding:6px 14px 6px 6px;border-radius:24px;margin-top:16px;font-size:14px}
 .demo-entry img{width:30px;height:30px;object-fit:cover;border-radius:50%}
 .demo-entry:hover{background:white}
+@media (hover:hover) and (pointer:fine){
+  html:not(.classic) .sample-template:not(.is-selected) .sample-use-button{position:relative}
+  html:not(.classic) .sample-template:not(.is-selected) .sample-use-button::after{
+    content:"";position:absolute;inset:0;border:1px solid #2563eb;border-radius:inherit;
+    pointer-events:none;opacity:0;transition:opacity 150ms var(--ease-micro)
+  }
+  html:not(.classic) .sample-template:not(.is-selected) .sample-use-button:hover::after{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){
+  html:not(.classic) .sample-template:not(.is-selected) .sample-use-button::after{transition:none}
+}
 
 @media(max-width:760px){
 #app .grid>*{min-width:0}
