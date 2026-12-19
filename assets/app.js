@@ -257,7 +257,11 @@ async function demoData(path,p){
  if(path==='/samples')return (await fetch('static/samples/catalog.json')).json();
  await delayDemo(350);
  if(path==='/images/quality')return {status:'pass',checked:false,fallback:true,message:'图片仅在本机预览，演示版不做云端质检'};
- if(path==='/polish-image')return {is_mock:true,image_url:p.imageUrl,message:'演示版保留原图'};
+ if(path==='/polish-image')return {is_mock:true,uses_example:true,before_url:'assets/presets/matcha-latte.jpg',image_url:'assets/scenes/seedream-matcha.jpg',message:'仅展示抹茶示例，不会上传或更改你的原图'};
+ if(path==='/images/storyboard'){
+   const film=demoFilms[demoName(state)][0];
+   return {is_mock:true,image_url:film==='matcha'&&p.index===0?'assets/scenes/seedream-matcha.jpg':'assets/scenes/retake-'+film+'-'+p.index+'.jpg'};
+ }
  if(path==='/shots/refine')return {summary:p.summary,sceneDesc:p.summary};
  if(path==='/voiceover'){const a=demoStory(p).voiceoverActs;if(a.join('')===state.creative.voiceover)a[0]='下午茶时间到了！';return {voiceover:a.join(''),voiceoverActs:a}}
  if(path==='/publish-copy'||path==='/social-copy')return {body:(copyVariant++%2?'今天的下午茶留给':'下课和搭子一起喝')+p.productName+'，'+p.sellingPoints.join('、')+'。忙了一上午，给自己留几分钟歇一歇。'+(p.storePromo||''),tags:['#'+p.productName,'#校园日常','#下午茶','#饮品分享']};
@@ -1988,6 +1992,48 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       </div>`;
     }
 
+    // Preview frames belong to the current creative only. Never replace the Seedance input.
+    const pendingBoards=new WeakSet();
+    function boardPanel(index){
+      const shot=state.creative.clips[index],ref=demoBoard(index);
+      const saved=state.creative.boardImages?.[index];
+      const generated=saved?.scene===directorSummary(shot)&&validPolishImage(saved?.url);
+      const busy=pendingBoards.has(shot);
+      const images=generated?[saved.url]:ref.images;
+      return `<div class="story-frames ${generated?'ai-board':''}">${images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${generated?'分镜示例':ref.label}">`).join('')}<small>${generated?'分镜示例':ref.label}</small></div>
+        ${state.productImageUrl?`<div class="ai-board-actions">
+          <button type="button" onclick="generateBoard(${index})" ${busy?'disabled':''}>${busy?'正在生成…':generated?'再次预览':'预览 AI 分镜'}</button>
+          ${generated?'<button type="button" onclick="clearBoard('+index+')" '+(busy?'disabled':'')+'>恢复参考图</button>':'<span>预录示例</span>'}
+        </div>`:''}`;
+    }
+    function refreshBoard(index){
+      const panel=document.getElementById('board-panel-'+index);
+      if(panel)panel.innerHTML=boardPanel(index);
+    }
+    function clearBoard(index){
+      delete state.creative.boardImages[index];
+      refreshBoard(index);saveCurrentDraftSilently();
+    }
+    async function generateBoard(index){
+      const project=state,creative=project.creative,shot=creative.clips[index];
+      if(pendingBoards.has(shot)||project.step!==2||!project.productImageUrl||project.shotEdits?.[index])return;
+      const scene=directorSummary(shot);
+      pendingBoards.add(shot);refreshBoard(index);
+      const current=()=>project.creative===creative&&creative.clips[index]===shot&&directorSummary(shot)===scene;
+      try{
+        const result=await demoData('/images/storyboard',{productName:project.productName,imageUrl:project.productImageUrl,index,scene});
+        if(!current())return;
+        if(result.is_mock!==true||!validPolishImage(result.image_url))throw new Error('没有收到有效分镜图');
+        creative.boardImages??={};
+        creative.boardImages[index]={scene,url:result.image_url};
+        saveCurrentDraftSilently(project);
+      }catch(err){
+        if(current()&&state===project)showToast(err.message||'分镜预览暂不可用，已保留参考图');
+      }finally{
+        pendingBoards.delete(shot);
+        if(state===project&&project.step===2&&project.creative===creative)refreshBoard(index);
+      }
+    }
     function boardReference(index) {
       const rhythm=getRhythm(state.rhythmId);
       if(index===rhythm.productShotIndex && state.productImageUrl)
@@ -2106,7 +2152,7 @@ function enterPreview(){
         onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
         onfocusin="setDirectorHover(${index})" onfocusout="setDirectorHover(null)">
         <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.stage_title || clip.role)}</span></h3>
-        <div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>
+        ${imageGenerationEnabled?`<div id="board-panel-${index}">${boardPanel(index)}</div>`:`<div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>`}
         ${renderDirectorDetails(clip,index)}
         <button type="button" class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}" onclick="openNarrationEditor(${index})" aria-haspopup="dialog">
           <span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span>
@@ -2189,6 +2235,10 @@ function enterPreview(){
           const wrapper = document.createElement('div');
           wrapper.innerHTML = renderDirectorDetails(shot,index);
           details.replaceWith(wrapper.firstElementChild);
+          if(!preserveExistingMedia && imageGenerationEnabled){
+            if(project.creative.boardImages)delete project.creative.boardImages[index];
+            refreshBoard(index);
+          }
         }
       } catch(error) {
         if (editor.isConnected) editor.querySelector('[data-summary-error]').textContent = error.message;
@@ -2695,6 +2745,7 @@ function enterPreview(){
       const section=document.getElementById('product-image-section');if(!section)return;section.querySelector('.product-crop-stage')?.cropResizeObserver?.disconnect();const template=document.createElement('template');template.innerHTML=renderStep1();section.replaceWith(template.content.querySelector('#product-image-section'));
     }
 
+    let imageGenerationEnabled=false;
     function resetImageQuality(project, invalidateRead = true) {
       resetImagePolish(project);
       project.imageQualityVersion = (project.imageQualityVersion || 0) + 1;
@@ -2710,11 +2761,11 @@ function enterPreview(){
     }
 
     function validPolishImage(url) {
-      return typeof url==='string' && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)||/^\/assets\/(products|presets)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(url));
+      return typeof url==='string' && (/^assets\/(?:scenes|presets)\/[a-z0-9_-]+\.jpg$/.test(url)||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)||/^\/assets\/(products|presets)\/[a-z0-9-]+\.(png|jpg|webp)$/.test(url));
     }
     function serializeImagePolish(project) {
       const p=project.imagePolish;if(p?.status!=='ready')return null;
-      return {status:'ready',originalUrl:p.originalUrl,originalCropCenter:p.originalCropCenter,originalQuality:p.originalQuality,
+      return {status:'ready',originalUrl:p.originalUrl,originalSource:p.originalSource,originalCropCenter:p.originalCropCenter,originalQuality:p.originalQuality,
         resultUrl:p.resultUrl,comparisonOriginalUrl:p.comparisonOriginalUrl,isMock:p.isMock,usesExample:p.usesExample,message:p.message};
     }
     function restoreImagePolish(saved,project) {
@@ -2724,13 +2775,13 @@ function enterPreview(){
       return {...saved,showOriginal:false,originalCropCenter:Number.isFinite(center)?Math.max(0,Math.min(1,center)):.5};
     }
     function renderImagePolishControls(project=state) {
-      if(project.imageSource!=='upload'||!project.productImageUrl)return '';
+      if((project.imageSource!=='upload'&&!imageGenerationEnabled)||!project.productImageUrl)return '';
       const p=project.imagePolish,busy=p?.status==='loading',ready=p?.status==='ready';
       const disabled=busy||project.imageQuality?.status==='checking'||project.imageQuality?.status==='reject'||project.isGeneratingCreative;
       return `<div class="image-polish-actions">
-        <button type="button" class="image-polish-button" onclick="polishProductImage()" ${disabled?'disabled':''} aria-busy="${Boolean(busy)}">${busy?'正在润色…':'✨ AI 润色'}</button>
-        ${ready?`<button type="button" class="image-polish-secondary" onclick="togglePolishComparison()" aria-pressed="${Boolean(p.showOriginal)}">${p.showOriginal?'查看润色示意':'对比原图'}</button><button type="button" class="image-polish-secondary" onclick="restoreOriginalProductImage()">恢复原图</button>`:''}
-      </div>${busy?'<p class="image-polish-hint" role="status">正在智能清理杂乱背景并提清画质…</p>':ready?`<p class="image-polish-hint">${p.isMock?(p.usesExample?'功能示意 · 示例对比不替换商品原图':'功能示意 · 当前保留原图'):'已润色 · 随时可恢复原图'}</p>`:p?.status==='error'?`<p class="image-polish-hint is-error">${escapeHtml(p.message)} 原图已保留，可继续生成分镜。</p>`:''}`;
+        <button type="button" class="image-polish-button" onclick="polishProductImage()" ${disabled?'disabled':''} aria-busy="${Boolean(busy)}">${busy?'正在润色…':'✨ AI 润色'}${!busy&&typeof imageGenerationEnabled!=='undefined'&&imageGenerationEnabled?' · 示意':''}</button>
+        ${ready?`<button type="button" class="image-polish-secondary" onclick="togglePolishComparison()" aria-pressed="${Boolean(p.showOriginal)}">${p.showOriginal?(p.isMock?'查看润色示意':'查看润色图'):'对比原图'}</button><button type="button" class="image-polish-secondary" onclick="restoreOriginalProductImage()">恢复原图</button>`:''}
+      </div>${busy?'<p class="image-polish-hint" role="status">正在智能清理杂乱背景并提清画质…</p>':ready?`<p class="image-polish-hint">${p.isMock?(p.usesExample?'千目抹茶示例对比 · 不替换商品原图':'功能示意 · 当前保留原图'):'已润色 · 随时可恢复原图'}</p>`:p?.status==='error'?`<p class="image-polish-hint is-error">${escapeHtml(p.message)} 原图已保留，可继续生成分镜。</p>`:''}`;
     }
     function renderImagePolishOverlay(project=state) {
       const p=project.imagePolish;
@@ -2748,23 +2799,23 @@ function enterPreview(){
     }
     async function polishProductImage() {
       const project=state,imageUrl=project.productImageUrl;
-      if(project.step!==1||project.imageSource!=='upload'||!imageUrl||project.imagePolish?.status==='loading'||project.isGeneratingCreative||['reject','checking'].includes(project.imageQuality?.status))return;
+      if(project.step!==1||(project.imageSource!=='upload'&&!imageGenerationEnabled)||!imageUrl||project.imagePolish?.status==='loading'||project.isGeneratingCreative||['reject','checking'].includes(project.imageQuality?.status))return;
       const previous=project.imagePolish?.status==='ready'?project.imagePolish:null;
       const controller=new AbortController(),version=project.imagePolishVersion=(project.imagePolishVersion||0)+1;
       project.imagePolishController?.abort();project.imagePolishController=controller;
       const originalUrl=previous?.originalUrl||imageUrl;
       project.imagePolish={status:'loading',originalUrl};syncImagePolishDOM(project);syncImageQualityDOM(project);
       const current=()=>state===project&&project.step===1&&project.imagePolishVersion===version&&project.productImageUrl===imageUrl;
-      const timer=setTimeout(()=>controller.abort(),15000);
+      const timer=setTimeout(()=>controller.abort(),170000);
       try {
         const result=await demoData('/polish-image',{imageUrl:originalUrl},controller.signal);
         if(!current())return;
         if(typeof result.is_mock!=='boolean'||!validPolishImage(result.image_url)||!validPolishImage(result.before_url||originalUrl))throw new Error('润色结果暂不可用');
-        const polished={status:'ready',originalUrl,originalCropCenter:previous?.originalCropCenter??project.imageCropCenter??.5,
+        const polished={status:'ready',originalUrl,originalSource:previous?.originalSource||project.imageSource,originalCropCenter:previous?.originalCropCenter??project.imageCropCenter??.5,
           originalQuality:previous?.originalQuality??project.imageQuality,resultUrl:result.image_url,comparisonOriginalUrl:result.before_url||originalUrl,
           isMock:result.is_mock,usesExample:Boolean(result.uses_example),showOriginal:false,message:result.message||''};
         if(!polished.isMock&&polished.resultUrl!==imageUrl){
-          resetImageQuality(project,false);project.productImageUrl=polished.resultUrl;project.imageCropSource=polished.resultUrl;project.imageCropCenter=.5;
+          resetImageQuality(project,false);project.imageSource='upload';project.productImageUrl=polished.resultUrl;project.imageCropSource=polished.resultUrl;project.imageCropCenter=.5;
           invalidateBrief();project.imagePolish=polished;syncProductImageDOM();void checkUploadedImageQuality(project,polished.resultUrl);
         }else project.imagePolish=polished;
         syncImagePolishDOM(project);syncImageQualityDOM(project);saveCurrentDraftSilently(project);
@@ -2772,7 +2823,7 @@ function enterPreview(){
       }catch(error){
         if(!current())return;
         project.imagePolish=previous||{status:'error',message:error.name==='AbortError'?'润色暂未完成。':'润色暂不可用。'};
-        syncImagePolishDOM(project);syncImageQualityDOM(project);showToast('润色暂未完成，原图已保留，可继续生成分镜');
+        syncImagePolishDOM(project);syncImageQualityDOM(project);showToast(error.name==='AbortError'?'润色超时，原图已保留':error.message||'润色暂不可用，原图已保留');
       }finally{
         clearTimeout(timer);
         if(project.imagePolishController===controller)project.imagePolishController=null;
@@ -2790,7 +2841,7 @@ function enterPreview(){
         resetImagePolish(project);syncProductImageDOM();syncImageQualityDOM();saveCurrentDraftSilently(project);showToast('已恢复原图');return;
       }
       resetImageQuality(project,false);project.productImageUrl=p.originalUrl;project.imageCropSource=p.originalUrl;project.imageCropCenter=p.originalCropCenter;
-      project.imageSource='upload';project.imageQuality=p.originalQuality;
+      project.imageSource=p.originalSource||'upload';project.imageQuality=p.originalQuality;
       if(changed)invalidateBrief();
       syncProductImageDOM();syncImageQualityDOM();saveCurrentDraftSilently(project);showToast('已恢复原图');
     }
@@ -3647,6 +3698,7 @@ function enterPreview(){
     function startNewVideo(){++runLoadVersion;saveCurrentDraftSilently();closeAllOverlays();stopPlayer();state=createInitialState();render();scrollTo({top:0,behavior:'smooth'})}
     
 document.addEventListener('DOMContentLoaded',async()=>{
+      imageGenerationEnabled=true;
       try{await loadBgmCatalog()}catch(error){showToast(error.message)}
       try {
         const response=await fetch('assets/products/catalog.json?v=presets-unified-20261129', {cache:'no-store'});if(!response.ok)throw Error();PRODUCTS=await response.json();
