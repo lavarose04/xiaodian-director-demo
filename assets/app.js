@@ -45,7 +45,12 @@ const RHYTHM_TEMPLATES = [
       const card=document.querySelector(`[data-sample-id="${id}"]`);if(!card)return;
       const label=card.querySelector('.sample-play-state');if(label&&SAMPLE_TEMPLATES.find(t=>t.rhythmId===id)?.available)label.textContent=playing?'播放预览中':'▶ 15s 标杆样片';
       card.classList.toggle('is-playing',playing&&(!card.closest('[data-sample-context=home]')||homeSamplePreviewId===id));
-      const button=card.querySelector('.sample-audio-button');if(button){button.setAttribute('aria-label',muted?'开启声音':'静音');button.setAttribute('aria-pressed',String(!muted));button.innerHTML=renderMuteSvg(muted)}
+      const button=card.querySelector('.sample-audio-button');
+      if(!classicLayout()){
+        if(button)button.hidden=!playing;
+        card.querySelector('.sample-select-surface').setAttribute('aria-pressed',String(playing));
+      }
+      if(button){button.setAttribute('aria-label',muted?'开启声音':'静音');button.setAttribute('aria-pressed',String(!muted));button.innerHTML=renderMuteSvg(muted)}
     }
     function syncHomeSampleCards(id) {
       document.querySelectorAll('[data-sample-context="home"] [data-sample-id]').forEach(card=>{
@@ -84,20 +89,25 @@ const RHYTHM_TEMPLATES = [
     function syncSamplePlayers(allowMotion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       samplePlayer?.bind([...document.querySelectorAll('[data-sample-video]')].map(video=>[video.dataset.sampleVideo,video]));
       homeSamplePreviewId=null;
+      if(!classicLayout())return bindDemoSamples();
       if(state.step===0)syncHomeSampleCards(null);
       else if(state.step===1)samplePlayer?.select(state.rhythmId,allowMotion&&!document.hidden);
     }
     function selectSampleTemplate(id) {
-      if(state.rhythmId===id){samplePlayer?.select(id,true);return}
+      if(state.rhythmId===id){if(classicLayout())samplePlayer?.select(id,true);return}
       state.rhythmId=getRhythm(id).id;if(state.step===1){applyRhythmAudioDefaults();invalidateBrief();syncProductImageDOM();saveCurrentDraftSilently()}
       document.querySelectorAll('[data-sample-id]').forEach(card=>{
         const active=card.dataset.sampleId===id;card.classList.toggle('is-selected',active);
+        if(!classicLayout()){
+          card.querySelector('.sample-use-button').textContent=active?'使用中':'做同款';
+          return;
+        }
         card.querySelector('.sample-select-surface')?.setAttribute('aria-pressed',String(active));
         const audio=card.querySelector('.sample-audio-button');if(audio)audio.hidden=!active;
         const label=card.querySelector('.sample-play-state');if(label)label.textContent=SAMPLE_TEMPLATES.find(t=>t.rhythmId===card.dataset.sampleId)?.available?'▶ 15s 标杆样片':'样片待补齐';
         if(state.step===1)card.querySelector('.sample-use-button').textContent=active?'使用中':'做同款';
       });
-      samplePlayer?.select(id,true);
+      if(classicLayout())samplePlayer?.select(id,true);
     }
     function toggleSampleAudio(){samplePlayer?.toggleMute()}
     function useSampleTemplate(id) {
@@ -236,7 +246,13 @@ function demoBoard(index){
  return boardFrames(film,index,'样片画面');
 }
 function compareLayout(old){
+ stopDemoSample();
  document.documentElement.classList.toggle('classic',old);
+ const grid=document.querySelector('.sample-template-grid');
+ if(grid){
+   grid.outerHTML=renderSampleTemplates(grid.dataset.sampleContext);
+   syncSamplePlayers();
+ }
  renderHeader();
  document.querySelectorAll('[data-layout]').forEach(btn=>btn.setAttribute('aria-pressed',String((btn.dataset.layout==='old')===old)));
  if(state.step===2)syncDirectorNarration();
@@ -249,6 +265,48 @@ function compareLayout(old){
 function showComparison(note){
  note.style.display='flex';
  note.innerHTML='<span>'+(state.step?'流程演示 · 预录样片':'交互对比')+'</span><div role="group" aria-label="对比新旧方案"><button data-layout="old" onclick="compareLayout(true)" aria-pressed="'+classicLayout()+'">旧版</button><button data-layout="new" onclick="compareLayout(false)" aria-pressed="'+!classicLayout()+'">新版</button></div>';
+}
+
+// Playback is transient. Only the footer button commits a rhythm.
+let sampleHoverTimer;
+function stopDemoSample(){
+ clearTimeout(sampleHoverTimer);
+ homeSamplePreviewId=null;
+ samplePlayer?.stop();
+ document.querySelectorAll('[data-sample-id]').forEach(card=>{
+   updateSampleIndicators({id:card.dataset.sampleId,playing:false,muted:true});
+ });
+}
+function bindDemoSamples(){
+ stopDemoSample();
+ const grid=document.querySelector('.sample-template-grid');
+ if(!grid)return;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ grid.onscroll=()=>{if(!matchMedia('(hover: hover)').matches)stopDemoSample()};
+ grid.querySelectorAll('[data-sample-id]').forEach(card=>{
+   const id=card.dataset.sampleId;
+   const surface=card.querySelector('.sample-select-surface');
+   const play=()=>{
+     if(!card.isConnected||document.hidden||!samplePlayer?.videos.has(id))return;
+     homeSamplePreviewId=id;
+     samplePlayer.videos.get(id).playbackRate=1;
+     void samplePlayer.select(id,true);
+   };
+   card.onfocusin=null;
+   card.onfocusout=e=>{if(!card.contains(e.relatedTarget)&&!card.matches(':hover')&&homeSamplePreviewId===id)stopDemoSample()};
+   card.onpointerenter=e=>{
+     if(e.pointerType!=='mouse'||reduce.matches||homeSamplePreviewId===id)return;
+     stopDemoSample();
+     sampleHoverTimer=setTimeout(play,150);
+   };
+   card.onpointerleave=e=>{if(e.pointerType==='mouse')stopDemoSample()};
+   surface.onclick=e=>{
+     if(e.detail&&e.pointerType!=='touch'&&matchMedia('(hover: hover)').matches&&!reduce.matches)return;
+     const wasPlaying=homeSamplePreviewId===id&&!samplePlayer.videos.get(id)?.paused;
+     stopDemoSample();
+     if(!wasPlaying)play();
+   };
+ });
 }
 
 function imageArgs(project,index){return {productName:project.productName,imageUrl:project.productImageUrl,useSampleImage:project.isSampleImage,cropCenter:project.imageCropSource===project.productImageUrl?(project.imageCropCenter??.5):.5,rhythmId:project.rhythmId}}
@@ -3568,7 +3626,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       } catch {showToast('商品图未加载，请刷新页面重试')}
       
       try{SAMPLE_TEMPLATES=await demoData('/samples')}catch{showToast('样片暂未加载，可继续创作')}
-      document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state.step===0)leaveHomeSample();else samplePlayer?.stop()}else if(state.step===0||state.step===1)syncSamplePlayers()});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!classicLayout())stopDemoSample();else if(state.step===0)leaveHomeSample();else samplePlayer?.stop()}else if(state.step===0||state.step===1)syncSamplePlayers()});
       document.addEventListener('click',closeAccountPopover);
       document.addEventListener('keydown',e=>{
         const modal=document.querySelector('[role=dialog].is-open');
