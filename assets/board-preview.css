@@ -1,0 +1,29 @@
+.board-tools,.board-switch,.board-dialog footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.board-tools{margin:20px 0 14px;font-size:13px;font-weight:600}
+.board-tools p,.board-dialog p{flex-basis:100%;color:#526580;font-size:13px;font-weight:400;line-height:1.65}
+.board-switch{gap:2px;border-radius:13px;padding:4px;background:#e6edf7}
+.board-switch button,.board-primary,.board-dialog footer button{padding:9px 13px;border-radius:10px;transition:background .2s,color .2s}
+.board-switch button{color:#536880}
+.board-switch [aria-pressed=true]{background:white;color:#1d4ed8;box-shadow:0 1px 4px #1935601c}
+.board-primary{background:#1d4ed8;color:white}
+.board-primary:disabled{opacity:.65}
+.board-strip button{flex:1;min-width:0;position:relative;cursor:zoom-in}
+.board-strip button img:only-of-type{width:100%;aspect-ratio:auto}
+.board-strip button:only-child img{object-fit:contain;background:#edf2fa}
+.board-strip small{white-space:nowrap;pointer-events:none}
+.board-empty{height:clamp(204px,21vw,268px);padding:16px;display:grid;place-items:center;background:#f4f7fc;border-radius:12px;font-size:12px;color:#526580}
+.board-empty img{height:clamp(124px,14vw,180px);border-radius:8px}
+.ai-board-actions select{padding:6px;border-radius:8px;background:#eff6ff}
+.board-applied{color:#047857}
+.board-error{color:#b45309;overflow-wrap:anywhere}
+.board-dialog{margin:auto;padding:20px;width:min(92vw,430px);background:white;border-radius:20px;font-size:14px;color:#243654}
+.board-dialog::backdrop{background:#07122788}
+.board-dialog img{max-height:76dvh;margin:8px auto 0;border-radius:12px}
+.board-dialog textarea{margin:16px 0 0;width:100%;min-height:96px;border:1px solid #cadaee;border-radius:10px;padding:10px;font-size:16px}
+.board-dialog p{margin:16px 0}
+.board-dialog footer{justify-content:flex-end}
+@media(max-width:640px){.board-strip small{font-size:10px;left:4px;top:4px;padding:3px 5px}.board-tools{gap:8px}.board-switch button{padding:8px 10px}}
+
+.board-slot{display:grid;place-content:center;flex:1;text-align:center;color:#536880;border-radius:12px;background:#f4f7fc;outline:1px dashed #c6d6eb;outline-offset:-1px;font-size:12px;line-height:1.85}
+.board-strip button:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+#board-tools{scroll-margin-top:88px}

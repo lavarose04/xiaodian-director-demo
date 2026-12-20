@@ -1,0 +1,226 @@
+// Static walkthrough of production endpoints. Never send requests from the demo.
+(()=>{
+  const $=s=>document.querySelector(s);
+  const seed='Seed 2.1 Lite',dream='Seedream 5.5',video='Seedance 2.5 Flash';
+  // Element, title, explanation, endpoint, technology, horizontal/vertical anchor.
+  const pages={
+    0:[
+      ['#hero-input','填写新品名','先在浏览器记录品名，进入填写页后再核对商品信息。','','前端'],
+      ['.home-inspiration h2,.home-inspiration .sample-select-surface','样片与拍法','读取样片目录。点击做同款可沿用对应的节奏、音色和配乐。','/api/samples','模板配置'],
+      ['.sample-use-button','做同款','正式版只带入拍法。此演示使用预录样片，不会提交生成任务。','','前端']
+    ],
+    1:[
+      ['.step1-sample-section','选择拍法','正式版沿用风格、节奏、音色和配乐，不带入样片商品。','','模板配置',.04,.18],
+      ['#step1-product-input','商品名称','正式版按完整品名匹配目录，不自动选图。','','前端'],
+      ['#selling-tag-group','场景与卖点','识图后给出建议，正式版由店员手选，也可不选。','/api/images/quality',seed],
+      ['#product-image-section','商品实拍图','上传后用长边 384px 的副本质检，2 秒没结果先放行。','/api/images/quality',seed,.06,.18],
+      ['#image-polish-controls button','AI 润色','可对比润色前后效果，也可恢复原图。','/api/polish-image',dream],
+      ['.preset-row','预置示例图','正式版手动选用，开拍前再次确认。','','前端'],
+      ['#generate-creative-button','进入分镜','一次生成创意思路、三幕画面、口播和宣发初稿。','/api/creative',seed]
+    ],
+    2:[
+      ['.creative-overview-copy h2','创意标题与思路','和三幕画面、口播、宣发初稿一起生成。','/api/creative',seed],
+      ['[onclick="switchCreativeDirection()"]','换个创意方向','重新生成一整套分镜。','/api/creative',seed],
+      ['[onclick^="switchRhythmInStep2"]','切换镜头节奏','三种拍法的分镜时长分别为 3/8/4、4/6/5、5/4/6 秒。','','模板配置'],
+      ['.director-summary-row','画面描述','只重写编辑的这一幕，已有画面需重拍后生效。','/api/shots/refine',seed],
+      ['#board-tools','商品预演','三幕各生成 1 张，第二幕可补起止 2 张。默认只预览，痛点种草第二幕可确认用作首帧。','/api/images/storyboard',dream],
+      ['.story-line','每幕台词','生成后用 Pydantic 校验字数、短句和商品全名出现次数。','/api/creative',seed],
+      ['[onclick="regenerateVoiceoverOnly()"]','重新生成口播','依据已有分镜重写整片口播。','/api/voiceover',seed],
+      ['[onclick="startGeneration()"]','开始生成视频','提交三幕任务，复用已经完成的素材。','/api/clips/batch',video]
+    ],
+    3:[
+      ['#gen-headline','生成进度','按任务号查询排队、生成和合成进度。打开标注期间暂停演示。','/api/jobs/{id}','轮询'],
+      ['.gen-visual-inner','三幕并行生成','每幕单独生成，按拍法使用首帧、主体参考或纯文字。','/api/clips/batch',video,.16,.22],
+      ['.gen-card .gen-status-message','镜头描述','视觉暴击流可补充识别商品外观，分镜格式不符时先修复。','/api/clips/batch',seed],
+      ['[onclick="cancelGeneration()"]','停止等待','正式版区分回首页和停止等待。已经提交的云端任务仍可能计费。','','前端']
+    ],
+    4:[
+      ['#preview-video-0','成片播放器','拼接三幕，混合口播、配乐并烧录字幕。','/api/compose','FFmpeg',.1,.2],
+      ['#preview-video-0','字幕','用词级时间戳同步配音，按语义切分字幕。','/api/tts','Edge TTS',.1,.72],
+      ['.director-rhythm','分镜轨','点击任一镜头即可跳转到对应时间。','','前端'],
+      ['[data-tweak-button]','重拍这镜','只重拍当前镜头，另两镜复用。','/api/clips/regenerate',video],
+      ['[onclick="openExportModal()"]','导出视频','正式版会提示描述已改、尚未重拍的镜头。','','前端'],
+      ['.voice-presets','换音色','重新配音再合成，三幕画面不变。','/api/tts','Edge TTS'],
+      ['[data-voice-regenerate]','重写口播','按已有分镜改写台词。手动编辑时不调用此接口。','/api/voiceover',seed],
+      ['.bgm-card,.bgm-pill','换配乐','复用配音和画面，只重新混音合成。','/api/compose','FFmpeg'],
+      ['#publish-copy-card','通用发布文案','结合商品信息和口播生成通用发布文案。','/api/publish-copy',seed,.05,.16]
+    ],
+    export:[
+      ['[data-modal-action=download]','下载 MP4','1080 × 1920，30 帧，H.264 视频与 AAC 音频。','/api/download/{name}','FFmpeg'],
+      ['[data-modal-action=xhs]','小红书 / 抖音','切换标签不调用模型。正式版另写时只更新所选平台。','/api/social-copy',seed],
+      ['[data-modal-action=regenerate]','重新生成文案','正式版在导出页另写平台稿，预览页的通用稿由 /api/publish-copy 生成。','/api/social-copy',seed]
+    ]
+  };
+  const toggle=document.createElement('button');
+  toggle.id='api-toggle';
+  toggle.innerHTML='<span aria-hidden="true">&lt;/&gt;</span> 接口标注';
+  const shade=document.createElement('div');
+  shade.id='api-shade';
+  shade.hidden=true;
+  shade.innerHTML='<div id="api-pins"></div><aside id="api-info" aria-live="polite"><div class="api-copy"><header><strong></strong><small></small></header><p></p><footer><code></code><b></b></footer></div></aside>';
+  const nav=document.createElement('div');
+  nav.id='api-nav';
+  nav.hidden=true;
+  nav.innerHTML='<button aria-label="上一处">‹</button><output></output><button aria-label="下一处">›</button>';
+  document.body.append(shade,toggle,nav);
+  const info=$('#api-info'), pins=$('#api-pins');
+  const copy=info.firstElementChild;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let steering=false;
+  let items=[],current=0,frame=0,release,view;
+  const clamp=(x,a,b)=>Math.min(Math.max(x,a),b);
+  const screen=()=>$('#export-modal.is-open')?'export':state.step;
+  function layout(){
+    frame=0;
+    if(shade.hidden)return;
+    if(screen()!==view)return close();
+    const w=innerWidth,h=innerHeight,top=view==='export'?0:$('#app-header').getBoundingClientRect().bottom;
+    const dock=view===4?$('.export-dock')?.getBoundingClientRect():null;
+    const points=[];
+    for(const [i,item] of items.entries()){
+      const {5:fx=.08,6:fy=.5}=item.row;
+      const rect=item.node.getBoundingClientRect();
+      const x=clamp(rect.left+rect.width*fx,20,w-20);
+      let y=rect.top+rect.height*fy;
+      for(const prior of points)if(Math.abs(x-prior.x)<36&&Math.abs(y-prior.y)<36)y=prior.y+38;
+      points.push({x,y});
+      item.pin.hidden=y<top+10||y>h-12||rect.right<0||rect.left>w||
+        (dock && y>dock.top-10 && !item.node.closest('.export-dock'));
+      item.pin.style.left=x+'px';
+      item.pin.style.top=y+'px';
+      item.pin.classList.toggle('chosen',i===current);
+      item.pin.classList.toggle('reverse',x>w-245);
+    }
+    const {x,y}=points[current],iw=info.offsetWidth,ih=copy.offsetHeight;
+    const limit=h-ih-12;
+    const options=[[x+32,y-ih/2],[x-iw-32,y-ih/2],[x-iw/2,y+32],[x-iw/2,y-ih-32]];
+    const controls=nav.getBoundingClientRect();
+    const candidates=options.map(([a,b])=>{
+      const l=clamp(a,12,w-iw-12),t=clamp(b,12,limit);
+      let cost=(l<controls.right+8&&t+ih>controls.top-8)?15:0;
+      points.forEach((pt,i)=>{
+        if(!items[i].pin.hidden&&pt.x>l-22&&pt.x<l+iw+22&&pt.y>t-22&&pt.y<t+ih+22)
+          cost+=i===current?100:5;
+      });
+      return {l,t,cost};
+    });
+    const best=candidates.sort((a,b)=>a.cost-b.cost)[0];
+    const visible=!items[current].pin.hidden;
+    if(visible){
+      info.style.transform=`translate3d(${best.l}px,${best.t}px,0)`;
+      info.style.height=ih+'px';
+    }
+    info.classList.toggle('offscreen',!visible);
+  }
+  function queue(){if(!shade.hidden&&!frame)frame=requestAnimationFrame(layout)}
+  function select(i,scroll=false){
+    const next=(i+items.length)%items.length;
+    const moving=shade.classList.contains('ready');
+    if(moving && next===current)return;
+    const dir=i<current?-1:1;
+    const animate=moving&&!reduced.matches;
+    steering=scroll;
+    info.querySelector('.outgoing')?.remove();
+    if(animate){
+      const previous=copy.cloneNode(true);
+      previous.classList.add('outgoing');
+      previous.setAttribute('aria-hidden','true');
+      info.append(previous);
+      const fade=previous.animate([{opacity:1},{opacity:0,transform:'translateX('+(-dir*12)+'px)'}],
+        {duration:130,easing:'ease-out',fill:'forwards'});
+      fade.onfinish=()=>previous.remove();
+    }
+    current=next;
+    const {node,row:[,title,desc,api,model]}=items[current];
+    info.querySelector('strong').textContent=(current+1)+' · '+title;
+    info.querySelector('small').textContent='正式版逻辑';
+    info.querySelector('p').textContent=desc;
+    info.querySelector('code').textContent=api;
+    info.querySelector('b').textContent=model;
+    nav.querySelector('output').textContent=(current+1)+' / '+items.length;
+    if(animate){
+      copy.getAnimations().forEach(a=>a.cancel());
+      copy.animate([{opacity:0,transform:'translateX('+(dir*15)+'px)'},{opacity:1,transform:'none'}],
+        {duration:235,delay:50,fill:'backwards',easing:'cubic-bezier(.2,.75,.25,1)'});
+      const count=nav.querySelector('output');
+      count.getAnimations().forEach(a=>a.cancel());
+      count.animate([{opacity:.35,transform:'translateX('+(dir*6)+'px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
+    }
+    // Avoid moving the page when both annotations are already in view.
+    if(scroll){
+      const pin=items[current].pin;
+      const y=parseFloat(pin.style.top);
+      const outside=pin.hidden||y<105||y>innerHeight-90;
+      if(outside)node.scrollIntoView({block:'center',inline:'nearest',behavior:animate?'smooth':'instant'});
+      else if(view!=='export')window.scrollTo({top:scrollY,behavior:'instant'});
+    }
+    layout();
+  }
+  function open(){
+    view=screen();
+    items=[];
+    for(const row of pages[view]){
+      let node=$(row[0]);
+      if(row[0].startsWith('.home-inspiration'))node=$('.home-inspiration h2')?.offsetWidth?$('.home-inspiration h2'):$('.home-inspiration .sample-select-surface');
+      if(row[0]==='.gen-card .gen-status-message')node=node?.parentElement;
+      if(!node||!node.getClientRects().length)continue;
+      const i=items.length,pin=document.createElement('button');
+      pin.className='api-pin';
+      pin.textContent=i+1;
+      pin.setAttribute('aria-label',row[1]);
+      pin.dataset.label=row[3]||row[1];
+      pin.onclick=()=>select(i);
+      pin.onpointerenter=e=>{if(e.pointerType==='mouse'&&!steering)select(i)};
+      pin.onfocus=()=>select(i);
+      pins.append(pin);
+      items.push({row,node,pin});
+    }
+    if(!items.length)return;
+    window.demoNotesHold=new Promise(resolve=>release=resolve);
+    shade.hidden=nav.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    toggle.innerHTML='<span aria-hidden="true">×</span> 关闭标注';
+    document.getAnimations().filter(a=>a.animationName==='home-rise').forEach(a=>a.finish());
+    layout();
+    select(Math.max(0,items.findIndex(x=>!x.pin.hidden)));
+    info.getBoundingClientRect();
+    shade.classList.add('ready');
+  }
+  function close(){
+    shade.classList.remove('ready');
+    info.querySelector('.outgoing')?.remove();
+    shade.hidden=nav.hidden=true;
+    pins.replaceChildren();
+    items=[];
+    toggle.innerHTML='<span aria-hidden="true">&lt;/&gt;</span> 接口标注';
+    toggle.setAttribute('aria-expanded','false');
+    toggle.focus({preventScroll:true});
+    release?.();
+    window.demoNotesHold=null;
+  }
+  toggle.setAttribute('aria-expanded','false');
+  toggle.onclick=()=>shade.hidden?open():close();
+  shade.onclick=e=>{if(e.target===shade)close()};
+  nav.firstChild.onclick=()=>select(current-1,true);
+  nav.lastChild.onclick=()=>select(current+1,true);
+  document.addEventListener('keydown',e=>{
+    if(shade.hidden)return;
+    e.stopImmediatePropagation();
+    if(['Escape','ArrowLeft','ArrowRight','Tab'].includes(e.key))e.preventDefault();
+    if(e.key==='Escape')close();
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft')select(current+(e.key==='ArrowRight'?1:-1),true);
+    if(e.key==='Tab'){
+      const controls=[toggle,nav.firstChild,nav.lastChild];
+      controls[(controls.indexOf(document.activeElement)+(e.shiftKey?2:1))%3].focus();
+    }
+  },true);
+  shade.addEventListener('pointermove',e=>{
+    if(e.movementX||e.movementY)steering=false;
+  });
+  shade.addEventListener('wheel',event=>{
+    if(view==='export')$('#export-modal-content').scrollTop+=event.deltaY;
+  });
+  window.addEventListener('scroll',queue,true);
+  window.addEventListener('resize',queue);
+  new ResizeObserver(queue).observe($('#app'));
+})();

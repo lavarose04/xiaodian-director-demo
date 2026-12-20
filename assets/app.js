@@ -221,7 +221,7 @@ function bindSamplePreviews(){
     let savePulseTimer;
 
 
-    const delayDemo=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const delayDemo=async ms=>{await new Promise(resolve=>setTimeout(resolve,ms));await window.demoNotesHold};
 const matchaLines=["谁懂这杯清新的劲儿！", "千目抹茶清爽，奶层顺滑，茶香清冽，冰感解腻。", "下课拐进校园小店，来一杯！"];
 function startMatcha(){enterWithProduct('千目抹茶')}
 function watchMatcha(){
@@ -243,14 +243,38 @@ function demoName(p){
  return demoFilms[name]?name:({'pain-point':'千目抹茶','visual-impact':'珍珠奶茶','vibe-visit':'玫瑰拿铁'})[p.rhythmId]
 }
 function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':'')}
+function openBoardExample(){
+ if(new URLSearchParams(location.search).get('storyboard')!=='americano')return;
+ enterWithProduct('美式咖啡','visual-impact');
+ state.boardExample=true;
+ state.creative=demoStory(state);
+ state.creative.showBoards=true;
+ const img=n=>'assets/scenes/americano-'+n+'.jpg';
+ state.creative.boardImages=state.creative.clips.map((shot,i)=>({
+   scene:directorSummary(shot),pick:0,versions:[{main:img(i),direction:'',...(i===1?{start:img(3),end:img(4)}:{})}]
+ }));
+ state.voiceoverDraft=state.creative.voiceover;
+ state.step=state.maxStep=2;
+ render();
+ requestAnimationFrame(()=>document.getElementById('board-tools')?.scrollIntoView({block:'start',behavior:'instant'}));
+}
+async function requestBoard(p,part){
+ const refs=demoBoard(p.index).images;
+ const image=p.productName.includes('美式')?'assets/scenes/americano-'+(part==='main'?p.index:part==='start'?3:4)+'.jpg':
+   demoName(state)==='千目抹茶'&&p.index===0?'assets/scenes/seedream-matcha.jpg':
+   refs[part==='main'?Math.floor(refs.length/2):part==='start'?0:refs.length-1];
+ await delayDemo(550);
+ return {is_mock:true,image_url:image};
+}
 function demoStory(p){
- const name=demoName(p), film=demoFilms[name], rhythm=getRhythm(p.rhythmId);
+ const coffee=p.productName?.includes('美式');
+ const name=coffee?p.productName:demoName(p), film=coffee?['americano',...["午后暖阳下，侧逆光照亮冰美式，低机位近景，一只手将咖啡轻放在浅木吧台。", "镜头从杯口俯拍晶莹的冰块，移向杯壁凝水与咖啡的深琥珀色层次，最后拉远回到完整的冰美式。", "校园咖啡店窗边，一位成年女大学生手握冰美式，微笑着自然举杯，人物半身中景。"],'午后，来点清爽。','冰美式的醇香，在冰块间散开。','轻轻一口，醒醒神。']:demoFilms[name], rhythm=getRhythm(p.rhythmId);
  const standard=name==='千目抹茶';
  const durations=standard?[3,8,4]:rhythm.durations;
  const acts=film.slice(4);
- const scenes=standard?film.slice(1,4):rhythm.roles.map((role,i)=>role+' · '+[film[1],film[2],film[3]][i]);
+ const scenes=standard||coffee?film.slice(1,4):rhythm.roles.map((role,i)=>role+' · '+[film[1],film[2],film[3]][i]);
  const copy={title:name,body:acts.join(''),tags:'#校园下午茶 #饮品推荐'};
- return {title:p.variantIndex%2?'把午后留给自己 · '+name:name+' · 午后的一杯',styleTag:rhythm.name,summary:(standard?'开场直推抹茶杯，用八秒微距串起落冰、奶泡和杯壁水珠，最后以女生举杯轻啜收尾。':rhythm.flow)+' 本次播放已有的'+name+'样片。',rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:scene,duration:durations[i],visual_tags:[[standard?'产品推近':'场景近景','饮品微距','人物中景'][i],'自然光']}))}
+ return {title:p.variantIndex%2?'把午后留给自己 · '+name:name+' · 午后的一杯',styleTag:rhythm.name,summary:(standard?'开场直推抹茶杯，用八秒微距串起落冰、奶泡和杯壁水珠，最后以女生举杯轻啜收尾。':rhythm.flow)+' 本次播放已有的'+demoName(p)+'样片。',rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:scene,duration:durations[i],visual_tags:[[standard?'产品推近':'场景近景','饮品微距','人物中景'][i],'自然光']}))}
 }
 let copyVariant=0;
 async function demoData(path,p){
@@ -258,10 +282,6 @@ async function demoData(path,p){
  await delayDemo(350);
  if(path==='/images/quality')return {status:'pass',checked:false,fallback:true,message:'图片仅在本机预览，演示版不做云端质检'};
  if(path==='/polish-image')return {is_mock:true,uses_example:true,before_url:'assets/presets/matcha-latte.jpg',image_url:'assets/scenes/seedream-matcha.jpg',message:'仅展示抹茶示例，不会上传或更改你的原图'};
- if(path==='/images/storyboard'){
-   const film=demoFilms[demoName(state)][0];
-   return {is_mock:true,image_url:film==='matcha'&&p.index===0?'assets/scenes/seedream-matcha.jpg':'assets/scenes/retake-'+film+'-'+p.index+'.jpg'};
- }
  if(path==='/shots/refine')return {summary:p.summary,sceneDesc:p.summary};
  if(path==='/voiceover'){const a=demoStory(p).voiceoverActs;if(a.join('')===state.creative.voiceover)a[0]='下午茶时间到了！';return {voiceover:a.join(''),voiceoverActs:a}}
  if(path==='/publish-copy'||path==='/social-copy')return {body:(copyVariant++%2?'今天的下午茶留给':'下课和搭子一起喝')+p.productName+'，'+p.sellingPoints.join('、')+'。忙了一上午，给自己留几分钟歇一歇。'+(p.storePromo||''),tags:['#'+p.productName,'#校园日常','#下午茶','#饮品分享']};
@@ -314,7 +334,7 @@ function showComparison(note){
 }
 
 
-function imageArgs(project,index){return {productName:project.productName,imageUrl:project.productImageUrl,useSampleImage:project.isSampleImage,cropCenter:project.imageCropSource===project.productImageUrl?(project.imageCropCenter??.5):.5,rhythmId:project.rhythmId}}
+function imageArgs(project,index){return {productName:project.productName,imageUrl:project.productImageUrl,useSampleImage:project.isSampleImage,cropCenter:project.imageCropSource===project.productImageUrl?(project.imageCropCenter??.5):.5,rhythmId:project.rhythmId,...boardVideoArgs(project,index)}}
 
 
     const DRAFT_STORAGE_KEY = 'xd_preview_director_drafts_v2';
@@ -480,6 +500,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     }
 
     function saveCurrentDraftSilently(project = state) {
+      if(project.boardExample)return;
       
       if (!project.productName.trim() || (!project.creative && !project.draftStarted)) return;
       project.autoSaveStatus='syncing';
@@ -1994,48 +2015,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     }
 
     // Preview frames belong to the current creative only. Never replace the Seedance input.
-    const pendingBoards=new WeakSet();
-    function boardPanel(index){
-      const shot=state.creative.clips[index],ref=demoBoard(index);
-      const saved=state.creative.boardImages?.[index];
-      const generated=saved?.scene===directorSummary(shot)&&validPolishImage(saved?.url);
-      const busy=pendingBoards.has(shot);
-      const images=generated?[saved.url]:ref.images;
-      return `<div class="story-frames ${generated?'ai-board':''}">${images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${generated?'分镜示例':ref.label}">`).join('')}<small>${generated?'分镜示例':ref.label}</small></div>
-        ${state.productImageUrl?`<div class="ai-board-actions">
-          <button type="button" onclick="generateBoard(${index})" ${busy?'disabled':''}>${busy?'正在生成…':generated?'再次预览':'预览 AI 分镜'}</button>
-          ${generated?'<button type="button" onclick="clearBoard('+index+')" '+(busy?'disabled':'')+'>恢复参考图</button>':'<span>预录示例</span>'}
-        </div>`:''}`;
-    }
-    function refreshBoard(index){
-      const panel=document.getElementById('board-panel-'+index);
-      if(panel)panel.innerHTML=boardPanel(index);
-    }
-    function clearBoard(index){
-      delete state.creative.boardImages[index];
-      refreshBoard(index);saveCurrentDraftSilently();
-    }
-    async function generateBoard(index){
-      const project=state,creative=project.creative,shot=creative.clips[index];
-      if(pendingBoards.has(shot)||project.step!==2||!project.productImageUrl||project.shotEdits?.[index])return;
-      const scene=directorSummary(shot);
-      pendingBoards.add(shot);refreshBoard(index);
-      const current=()=>project.creative===creative&&creative.clips[index]===shot&&directorSummary(shot)===scene;
-      try{
-        const result=await demoData('/images/storyboard',{productName:project.productName,imageUrl:project.productImageUrl,index,scene});
-        if(!current())return;
-        if(result.is_mock!==true||!validPolishImage(result.image_url))throw new Error('没有收到有效分镜图');
-        creative.boardImages??={};
-        creative.boardImages[index]={scene,url:result.image_url};
-        saveCurrentDraftSilently(project);
-      }catch(err){
-        if(current()&&state===project)showToast(err.message||'分镜预览暂不可用，已保留参考图');
-      }finally{
-        pendingBoards.delete(shot);
-        if(state===project&&project.step===2&&project.creative===creative)refreshBoard(index);
-      }
-    }
-    function boardReference(index) {
+    function boardReference(index,sampleOnly=false) {
       const rhythm=getRhythm(state.rhythmId);
       if(index===rhythm.productShotIndex && state.productImageUrl)
         return {images:[state.productImageUrl],label:'商品参考'};
@@ -2337,6 +2317,7 @@ function enterPreview(){
             </div>
           </div>
 
+          ${imageGenerationEnabled?`<div id="board-tools">${boardTools()}</div>`:''}
           ${renderDirectorRhythmBar()}
           <div class="director-grid" style="--story-cols:${directorTimeline().map(act=>act.duration+'fr').join(' ')}">
             ${dir.clips.map((clip, idx) => renderDirectorCard(clip, idx)).join('')}
@@ -3616,7 +3597,8 @@ function enterPreview(){
 
     function switchCreativeDirection(){return refreshCreative()}
 
-    function startGeneration(){creativeHistory.delete(state);return startVideoGeneration()}
+    function startGeneration(){
+      if(boardsBusy())return showToast('正在生成效果图，完成后即可开拍');creativeHistory.delete(state);return startVideoGeneration()}
 
     function cancelGeneration(){
       state.generation?.abort();state.generation=null;state.isGeneratingVideo=false;saveCurrentDraftSilently();goToStep(2);showToast('已返回修改，已完成的素材会保留');
@@ -3764,6 +3746,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       window.addEventListener('pagehide',()=>{samplePlayer?.stop();stopBgmPreview();saveCurrentDraftSilently()});
       
       render();
+      openBoardExample();
     });
 
 // Homepage only. Keep the existing editor and the comparison layout independent.
