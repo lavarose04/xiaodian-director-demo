@@ -22,8 +22,8 @@
       ['.creative-overview-copy h2','创意标题与思路','和三幕画面、口播、宣发初稿一起生成。','/api/creative',seed],
       ['[onclick="switchCreativeDirection()"]','换个创意方向','重新生成一整套分镜。','/api/creative',seed],
       ['[onclick^="switchRhythmInStep2"]','切换镜头节奏','三种拍法的分镜时长分别为 3/8/4、4/6/5、5/4/6 秒。','','模板配置'],
-      ['.director-summary-row','画面描述','只重写编辑的这一幕，已有画面需重拍后生效。','/api/shots/refine',seed],
       ['#board-tools','商品预演','三幕各生成 1 张，第二幕可补起止 2 张。默认只预览，痛点种草第二幕可确认用作首帧。','/api/images/storyboard',dream],
+      ['.director-summary-row','画面描述','只重写编辑的这一幕，已有画面需重拍后生效。','/api/shots/refine',seed],
       ['.story-line','每幕台词','生成后用 Pydantic 校验字数、短句和商品全名出现次数。','/api/creative',seed],
       ['[onclick="regenerateVoiceoverOnly()"]','重新生成口播','依据已有分镜重写整片口播。','/api/voiceover',seed],
       ['[onclick="startGeneration()"]','开始生成视频','提交三幕任务，复用已经完成的素材。','/api/clips/batch',video]
