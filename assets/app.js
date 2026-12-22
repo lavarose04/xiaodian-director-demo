@@ -154,16 +154,22 @@ function bindSamplePreviews(){
     function useSampleTemplate(id) {
       const sample=SAMPLE_TEMPLATES.find(t=>t.rhythmId===id);if(!sample)return;
       const product=PRODUCTS.find(p=>p.id===sample.productId);if(!product)return;
-      if(!classicLayout())return adoptStyle(id,product.name);enterWithProduct(product.name);state.rhythmId=id;applyRhythmAudioDefaults();render();
+      if(!classicLayout())return adoptStyle(id);enterWithProduct(state.heroInput||'',id,true);state.rhythmId=id;applyRhythmAudioDefaults();render();
     }
 
-    function onStorePromoInput(value){state.storePromo=value.slice(0,100);invalidateBrief();saveCurrentDraftSilently()}
+    function onStorePromoInput(value){
+      value=value.slice(0,100);
+      if(state.creative)state.pendingPromo=value===state.storePromo?null:value;
+      else {state.storePromo=value;invalidateBrief()}
+      syncPromoActions();
+      saveCurrentDraftSilently();
+    }
     function applyImageSuggestions(project, quality) {
       if(!['pass','warn'].includes(quality.status)||quality.fallback)return;
       let changed=false;
       if(!project.nameEdited&&quality.suggested_name){project.productName=quality.suggested_name;changed=true;const input=state===project?document.getElementById('step1-product-input'):null;if(input){input.value=project.productName;pulseAutofill(input)}}
       const tags=[...new Set((quality.suggested_tags||[]).filter(tag=>typeof tag==='string'&&tag.trim()).map(tag=>tag.trim().slice(0,24)))].slice(0,2);
-      if(!project.tagsEdited&&tags.length===2){project.tags=tags;project.isSmartInferred=true;changed=true;if(state===project&&project.step===1)syncSellingTags()}
+      if(!project.tagsEdited&&tags.length===2){project.suggestedTags=tags;changed=true;if(state===project&&project.step===1)syncSellingTags()}
       if(changed){project.imageAutofillApplied=true;if(state===project){const hint=document.getElementById('image-autofill-hint');if(hint)hint.hidden=false;const tags=document.getElementById('selling-tag-group');if(tags)pulseAutofill(tags)}}
     }
     function pulseAutofill(node){node=node.closest?.('.autofill-field')||node;node.classList.add('is-autofilled');setTimeout(()=>node.classList.remove('is-autofilled'),900)}
@@ -180,7 +186,7 @@ function bindSamplePreviews(){
     function renderPublishCopy(project=state) {
       const copy=project.publishCopy;
       return `<section id="publish-copy-card" class="publish-copy-card" aria-busy="${Boolean(project.publishRefreshing)}">
-        <div class="publish-copy-heading"><h3>平台发布文案</h3><span>抖音 / 小红书通用</span><button type="button" onclick="ensurePublishCopy(state,true)" ${project.publishRefreshing?'disabled':''}>${project.publishRefreshing?'生成中…':'换一条'}</button></div>
+        <div class="publish-copy-heading"><h3>通用发布文案</h3><span>已单独编辑的平台不受影响</span><button type="button" onclick="ensurePublishCopy(state,true)" ${project.publishRefreshing?'disabled':''}>${project.publishRefreshing?'生成中…':'换一条'}</button></div>
         ${copy?`<textarea aria-label="平台发布文案" oninput="editPublishCopy(this.value)" maxlength="300">${escapeHtml(copy.body)}</textarea><div class="publish-copy-tags">${copy.tags.map(tag=>`<span>${escapeHtml(tag)}</span>`).join('')}</div>`:`<p class="publish-copy-placeholder" role="status">${project.publishMessage?escapeHtml(project.publishMessage):'正在写一段适合发布的文案…'}</p>`}
         <div class="publish-copy-actions"><span role="status">${project.publishCopied?'✓ 已复制，可直接去发布':escapeHtml(project.publishMessage||'')}</span><button type="button" onclick="copyPublishCopy()" ${!copy?'disabled':''}>${project.publishCopied?'✓ 已复制':'一键复制文案'}</button></div>
       </section>`;
@@ -200,7 +206,7 @@ function bindSamplePreviews(){
       project.publishSourceBrief=brief;
       const version=project.publishEditVersion||0;project.publishRefreshing=true;project.publishMessage='';syncPublishCopy(project);
       try {
-        const copy=await demoData('/publish-copy',{productName:project.productName,sellingPoints:project.tags,rhythmId:project.rhythmId,voiceover:project.creative.voiceover,storePromo:project.storePromo||undefined});
+        const copy=await demoData('/publish-copy',{productName:project.productName,sellingPoints:project.tags.filter(tag=>!SCENE_TAGS.includes(tag)),rhythmId:project.rhythmId,voiceover:project.creative.voiceover,storePromo:project.storePromo||undefined});
         if(key!==publishCopyKey(project))return;
         if((project.publishEditVersion||0)!==version){project.publishMessage='已保留你刚修改的文案';return}
         project.publishCopy=copy;project.publishKey=key;project.publishEdited=false;project.publishCopied=false;project.publishFailedKey=null;
@@ -240,12 +246,17 @@ const demoFilms={
 };
 function demoName(p){
  const name=findProduct(p.productName)?.name;
- return demoFilms[name]?name:({'pain-point':'千目抹茶','visual-impact':'珍珠奶茶','vibe-visit':'玫瑰拿铁'})[p.rhythmId]
+ return demoFilms[name]&&(name!=='千目抹茶'||p.rhythmId==='visual-impact')?name:({'pain-point':'生椰拿铁','visual-impact':'珍珠奶茶','vibe-visit':'玫瑰拿铁'})[p.rhythmId]
 }
 function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':'')}
+const isDemoMovie=url=>/^static\/samples\/[a-z0-9_-]+\.mp4(?:\?v=[a-z0-9]+)?$/.test(url);
+let openingBoardExample=false;
 function openBoardExample(){
  if(new URLSearchParams(location.search).get('storyboard')!=='americano')return;
+ openingBoardExample=true;
  enterWithProduct('美式咖啡','visual-impact');
+ chooseProductImage('americano');
+ openingBoardExample=false;
  state.boardExample=true;
  state.creative=demoStory(state);
  state.creative.showBoards=true;
@@ -268,9 +279,13 @@ async function requestBoard(p,part){
 }
 function demoStory(p){
  const coffee=p.productName?.includes('美式');
- const name=coffee?p.productName:demoName(p), film=coffee?['americano',...["午后暖阳下，侧逆光照亮冰美式，低机位近景，一只手将咖啡轻放在浅木吧台。", "镜头从杯口俯拍晶莹的冰块，移向杯壁凝水与咖啡的深琥珀色层次，最后拉远回到完整的冰美式。", "校园咖啡店窗边，一位成年女大学生手握冰美式，微笑着自然举杯，人物半身中景。"],'午后，来点清爽。','冰美式的醇香，在冰块间散开。','轻轻一口，醒醒神。']:demoFilms[name], rhythm=getRhythm(p.rhythmId);
- const standard=name==='千目抹茶';
- const durations=standard?[3,8,4]:rhythm.durations;
+ const name=p.productName.trim(), rhythm=getRhythm(p.rhythmId);
+ const film=coffee?['americano',...["午后暖阳下，侧逆光照亮冰美式，低机位近景，一只手将咖啡轻放在浅木吧台。", "镜头从杯口俯拍晶莹的冰块，移向杯壁凝水与咖啡的深琥珀色层次，最后拉远回到完整的冰美式。", "校园咖啡店窗边，一位成年女大学生手握冰美式，微笑着自然举杯，人物半身中景。"],'午后，来点清爽。','冰美式的醇香，在冰块间散开。','轻轻一口，醒醒神。']:Object.hasOwn(demoFilms,name)?demoFilms[name]:[
+   '', '午后课间，镜头移向手中的'+name, '近看'+name+'的杯口和饮品色泽', '举杯轻尝，露出微笑',
+   '课间想喝点什么？', '今天试试'+name+((p.sellingPoints||[]).length?'，'+p.sellingPoints.join('、'):'')+'。','下课一起去看看吧。'
+ ];
+ const standard=name==='千目抹茶'&&p.rhythmId==='visual-impact';
+ const durations=rhythm.durations;
  const acts=film.slice(4);
  const scenes=standard||coffee?film.slice(1,4):rhythm.roles.map((role,i)=>role+' · '+[film[1],film[2],film[3]][i]);
  const copy={title:name,body:acts.join(''),tags:'#校园下午茶 #饮品推荐'};
@@ -280,11 +295,12 @@ let copyVariant=0;
 async function demoData(path,p){
  if(path==='/samples')return (await fetch('static/samples/catalog.json')).json();
  await delayDemo(350);
+ if(path==='/creative')return demoStory(p);
  if(path==='/images/quality')return {status:'pass',checked:false,fallback:true,message:'图片仅在本机预览，演示版不做云端质检'};
  if(path==='/polish-image')return {is_mock:true,uses_example:true,before_url:'assets/presets/matcha-latte.jpg',image_url:'assets/scenes/seedream-matcha.jpg',message:'仅展示抹茶示例，不会上传或更改你的原图'};
  if(path==='/shots/refine')return {summary:p.summary,sceneDesc:p.summary};
- if(path==='/voiceover'){const a=demoStory(p).voiceoverActs;if(a.join('')===state.creative.voiceover)a[0]='下午茶时间到了！';return {voiceover:a.join(''),voiceoverActs:a}}
- if(path==='/publish-copy'||path==='/social-copy')return {body:(copyVariant++%2?'今天的下午茶留给':'下课和搭子一起喝')+p.productName+'，'+p.sellingPoints.join('、')+'。忙了一上午，给自己留几分钟歇一歇。'+(p.storePromo||''),tags:['#'+p.productName,'#校园日常','#下午茶','#饮品分享']};
+ if(path==='/voiceover'){const a=demoStory(p).voiceoverActs;if(p.storePromo)a[2]=p.storePromo+'。';if(a.join('')===state.creative.voiceover)a[0]='下午茶时间到了！';return {voiceover:a.join(''),voiceoverActs:a}}
+ if(path==='/publish-copy'||path==='/social-copy')return {body:(copyVariant++%2?'今天的下午茶留给':'下课和搭子一起喝')+p.productName+(p.sellingPoints.length?'，'+p.sellingPoints.join('、'):'')+'。忙了一上午，给自己留几分钟歇一歇。'+(p.storePromo||''),tags:['#'+p.productName,'#校园日常','#下午茶','#饮品分享']};
  throw Error('此功能仅在正式版提供')
 }
 const playback={
@@ -292,8 +308,9 @@ const playback={
  async generateVideoBatch(p,update,signal){
   const clips=[0,1,2].map(i=>({videoUrl:sampleSegment(p,i)}));
   for(const count of [1,2,3]){
+   if(p.clips[count-1])continue;
    await delayDemo(880);signal.throwIfAborted();
-   update({message:'流程演示 · 准备样片 '+count+'/3',children:clips.map((result,index)=>({index,result,status:index<count?'succeeded':'filming',message:index<count?'样片已就绪':'准备中'}))})
+   update({message:'流程演示 · 准备样片 '+count+'/3',children:clips.map((result,index)=>({index,result,status:p.clips[index]||index<count?'succeeded':'filming',message:p.clips[index]||index<count?'样片已就绪':'准备中'}))})
   }
   return {clips}
  },
@@ -339,6 +356,7 @@ function imageArgs(project,index){return {productName:project.productName,imageU
 
     const DRAFT_STORAGE_KEY = 'xd_preview_director_drafts_v2';
     const STEP_LABELS = ['填写信息', '确认分镜', '生成素材', '预览导出'];
+    const SCENE_TAGS = ['早八续命','午后解馋','闺蜜打卡','期末周自习','秋日暖饮'];
     const ALL_TAGS = ['早八续命', '午后解馋', '清爽解腻', '颜值出片', '闺蜜打卡', '焦糖奶香', '椰香浓郁', '花香轻盈', '冰爽清透'];
     const TWEAK_CHIPS = ['镜头更近', '节奏更快', '光线更亮', '换个角度'];
     const BGM_LIST = BGM_TRACKS.map(track=>track.name);
@@ -403,7 +421,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
      * 系统智能推荐卖点标签（系统能判断的，不留给用户）
      */
     function inferSmartTags(name) {
-      return [...(findProduct(name)?.tags || ['早八续命', '颜值出片'])];
+      return findProduct(name)?.tags || [];
     }
 
     /**
@@ -440,7 +458,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         creative: null,
         isGeneratingVideo: false,
         genStatuses: ['pending', 'pending', 'pending'],
-        genProgress: 0,
+        genProgress: 0, taskState:'', composeJobId:null,
         genMessage: '',
         genMessages: ['', '', ''],
         genStartedAt: 0,
@@ -500,9 +518,10 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     }
 
     function saveCurrentDraftSilently(project = state) {
-      if(project.boardExample)return;
+      if(project.boardExample||openingBoardExample)return;
       
-      if (!project.productName.trim() || (!project.creative && !project.draftStarted)) return;
+      if(project.deleted || (!project.draftStarted && !project.productName.trim() && !project.productImageUrl && !project.storePromo && !project.tags.length))return;
+      project.draftStarted=true;
       project.autoSaveStatus='syncing';
       liveProjects.set(project.draftId, project);
       const targetStep = project.isGeneratingVideo ? 3 : project.composition ? 4 : project.creative ? 2 : 1;
@@ -515,6 +534,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         updatedAt: '刚刚 ' + now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }),
         targetStep,
         productName: project.productName.trim(),
+        pendingPromo:project.pendingPromo, suggestedTags:project.suggestedTags,
         nameEdited:project.nameEdited, tagsEdited:project.tagsEdited, imageAutofillApplied:project.imageAutofillApplied, storePromo:project.storePromo,
         publishCopy:project.publishCopy, publishKey:project.publishKey, publishSourceBrief:project.publishSourceBrief, publishEdited:project.publishEdited,
         productImageUrl: project.productImageUrl,
@@ -534,6 +554,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         clipJobIds: project.clipJobIds,
         clipBatchId: project.clipBatchId,
         genStartedAt: project.genStartedAt,
+        taskState:project.taskState, composeJobId:project.composeJobId, genMessage:project.genMessage,
         genStatuses: project.genStatuses,
         genMessages: project.genMessages,
         composition: project.composition,
@@ -542,15 +563,45 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         player: { ...project.player, isPlaying: false },
         desiredBgm: project.desiredBgm, rhythmId: project.rhythmId, voiceStyle: project.voiceStyle, socialEdits: project.socialEdits, draftStarted: true
       };
-      const drafts = [snapshot, ...loadDrafts().filter(draft => draft.id !== project.draftId)].slice(0,12);
-      try {
-        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(drafts));
-        project.autoSaveStatus='saved';
-      } catch {
-        project.autoSaveStatus='error';
-        if (!project.storageWarning) { project.storageWarning=true; notifyProject(project,'草稿未能自动保存，浏览器存储空间不足'); }
+      const url=snapshot.composition?.videoUrl;
+      if(url && !snapshot.needsComposition && !snapshot.mediaError && !project.isGeneratingVideo &&
+        !voiceIsDirty(project) && (!snapshot.composition.voiceover || snapshot.composition.voiceover===project.voiceTrack?.text)){
+        const key=JSON.stringify([url,snapshot.voiceTrack,snapshot.desiredBgm,snapshot.storePromo,snapshot.creative.clips.map(c=>c.summary),snapshot.publishCopy,snapshot.socialEdits]);
+        if(project.archiveKey!==key){
+          project.archiveKey=key;
+          DraftStore.archive({...snapshot,demoVersion:key}).catch(()=>{
+            project.archiveKey=null;
+            notifyProject(project,'历史版本未保存，请及时下载成片');
+          });
+        }
       }
+
+      // Do not let a delayed image write overwrite a newer edit or resurrect a deleted draft.
+      const current=()=>liveProjects.get(snapshot.id)===project && project.lastSave===snapshot;
+      project.lastSave=snapshot;
+      function failed(){
+        if(!current())return;
+        project.autoSaveStatus='error';
+        if(!project.storageWarning){project.storageWarning=true;notifyProject(project,'草稿未保存，请检查浏览器存储空间')}
+        if(state===project)syncDraftBadge();
+      }
+      function commit(item){
+        if(!current())return;
+        const list=[item,...loadDrafts().filter(d=>d.id!==snapshot.id)];
+        localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(list.slice(0,12)));
+        for(const old of list.slice(12))DraftStore.remove(old.id).catch(()=>{});
+        project.autoSaveStatus='saved';
+        project.storageWarning=false;
+        if(state===project)syncDraftBadge();
+      }
+      try{
+        if(JSON.stringify(snapshot).length<180000){commit(snapshot);return}
+      }catch{ /* Retry with just the index in localStorage. */ }
+      const {id,title,status,duration,updatedAt,productName,tags,rhythmId,pendingPromo,taskState}=snapshot;
       if(state===project)syncDraftBadge();
+      DraftStore.put(structuredClone(snapshot)).then(()=>commit({
+        id,title,status,duration,updatedAt,targetStep,productName,tags,rhythmId,pendingPromo,taskState,large:true
+      })).catch(failed);
     }
 
     function getMergedRecentProjects() {
@@ -602,12 +653,14 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function goToStep(target) {
       if (target === state.step || target < 1 || target > 4) return;
       if (target === 4 && !state.composition) return;
+      if(state.step===2 && state.taskState && target===1)return editTaskCopy(1);
       if (target === 3 && !state.isGeneratingVideo && !state.composition) return;
+      if (state.step===1 && state.pendingPromo!=null && target!==1)showToast('仍显示原版，待更新活动已保存在填写页');
       if (state.step === 4 && target < 4 && hasPendingMedia(state)) {
         showToast('正在保存修改，可继续预览或返回首页');
         return;
       }
-      if (state.step === 3 && state.isGeneratingVideo && target !== 3) return;
+      if (state.step === 3 && target !== 3 && target!==4) return cancelGeneration();
       saveCurrentDraftSilently();
       stopPlayer();
       closeExportModal();
@@ -783,12 +836,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
 
     function enterWithProduct(name,style,exampleOnly=false){
-      const value=(name||'').trim();if(!value)return triggerInputShake(document.getElementById('hero-capsule'));
-      stopPlayer();state=createInitialState();state.productName=value;state.nameEdited=true;state.tags=inferSmartTags(value);state.isSmartInferred=true;matchProductImage();
-      if(!style && value.includes('抹茶'))style='visual-impact';
+      const value=(name||'').trim();if(!value&&!style)return triggerInputShake(document.getElementById('hero-capsule'));
+      stopPlayer();state=createInitialState();state.productName=value;state.nameEdited=!!value;
+      if(!style && findProduct(value)?.id==='matcha-latte')style='visual-impact';
       if(style){state.rhythmId=style;applyRhythmAudioDefaults()}
       state.exampleOnly=exampleOnly;state.heroInput=exampleOnly?'':value;
-      state.step=state.maxStep=1;render();scrollTo({top:0,behavior:'smooth'});
+      state.step=state.maxStep=1;saveCurrentDraftSilently();render();scrollTo({top:0,behavior:'smooth'});
     }
 
     function handleHeroSubmit(e) {
@@ -802,16 +855,25 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       if (product) enterWithProduct(product.name);
     }
 
-    async function openRecentProject(id) {
-      const saved = getMergedRecentProjects().find(project => project.id === id);
+    async function openRecentProject(id,version=null) {
+      let saved = version || getMergedRecentProjects().find(project => project.id === id);
+      const existing = !version && liveProjects.get(id);
+      if(saved?.large && !existing){
+        const owner=state;
+        try{saved=await DraftStore.get(id)}catch{saved=null}
+        if(state!==owner)return;
+        if(!saved)return showToast('浏览器无法读取这份草稿，请检查存储权限');
+      }
       if (!saved) return;
       stopPlayer();
       closeExportModal();
-      const existing = liveProjects.get(id);
+
       const project = existing || createInitialState();
       if (!existing) {
         project.draftId = id.startsWith('draft-') ? id : project.draftId;
         project.productName = saved.productName;
+        project.pendingPromo=saved.pendingPromo;
+        project.suggestedTags=saved.suggestedTags||[];
         Object.assign(project,{nameEdited:saved.nameEdited??Boolean(saved.productName),tagsEdited:saved.tagsEdited??Boolean(saved.tags?.length),imageAutofillApplied:Boolean(saved.imageAutofillApplied),storePromo:saved.storePromo||'',publishCopy:saved.publishCopy||null,publishKey:saved.publishKey||null,publishSourceBrief:saved.publishSourceBrief||null,publishEdited:Boolean(saved.publishEdited)});
         project.rhythmId=getRhythm(saved.rhythmId).id;project.voiceStyle=saved.voiceStyle||'xiaoxiao';project.socialEdits=saved.socialEdits||{};project.draftStarted=true;
         project.productImageUrl = PRODUCTS.some(product => product.imageUrl === saved.productImageUrl) ||
@@ -828,12 +890,20 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.clipJobIds=(saved.clipJobIds||[null,null,null]).map(id=>/^[a-f0-9]{32}$/.test(id||'')?id:null);
         project.clipBatchId=/^[a-f0-9]{32}$/.test(saved.clipBatchId||'')?saved.clipBatchId:null;
         project.genStartedAt=Number(saved.genStartedAt)||0;
+        project.taskState=saved.taskState||'';
+        project.genStatuses=saved.genStatuses||project.genStatuses;
+        project.genMessage=saved.genMessage||'';
+        project.composeJobId=/^[a-f0-9]{32}$/.test(saved.composeJobId||'')?saved.composeJobId:null;
         project.genMessages=saved.genMessages||['','',''];
         project.voiceTrack = saved.voiceTrack || null;
         project.voiceoverDraft = saved.voiceoverDraft ?? project.creative?.voiceover ?? '';
         project.desiredBgm = normalizeBgm(saved.desiredBgm || saved.player?.bgm || project.desiredBgm);
         project.player.bgm = project.desiredBgm;
         project.imageSource = saved.imageSource || (saved.productImageUrl?.startsWith('assets/') ? 'preset' : 'auto');
+        if(project.isSampleImage || (project.selectedPresetId && (project.imageSource==='auto'||project.selectedPresetId!==findProduct(project.productName)?.id))){
+          project.productImageUrl=null;project.imageCropSource=null;project.isSampleImage=false;
+        }
+        if(saved.isSmartInferred&&!saved.tagsEdited&&!saved.creative)project.tags=[];
         project.imageQuality = ['pass','warn','reject'].includes(saved.imageQuality?.status) ? saved.imageQuality : null;
         project.imagePolish = restoreImagePolish(saved.imagePolish, project);
         project.removedProductId = saved.removedProductId || null;
@@ -858,19 +928,24 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           }
         }
       }
-      state = project;
+      const previous=state;
       project.step = project.isGeneratingVideo ? 3 : project.composition ? 4 : project.creative ? 2 : 1;
       project.maxStep = project.step;
       if (project.composition) {
         const response = await fetch(project.composition.previewUrl, { headers: { Range: 'bytes=0-0' } }).catch(() => null);
-        if (state !== project) return;
+        if (state !== previous) return;
         if (!response?.ok) {
-          project.composition = null;
-          project.clips = [null, null, null];
-          project.step = project.maxStep = 2;
-          showToast('草稿素材已失效，分镜已保留，可重新生成');
+          if(version){showToast('历史视频已失效，当前草稿未改变');render();return}
+          if(response?.status===404||response?.status===410){
+            project.composition = null;
+            project.step = project.maxStep = 2;
+            showToast('成片已失效，分镜与镜头记录已保留');
+          }else showToast('暂时无法加载预览，已保留成片记录，请检查网络');
         }
       }
+      state=project;
+      if(project.composition)saveCurrentDraftSilently(project);
+      if(project.pendingPromo!=null&&!project.taskState)project.step=1;
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (!existing && saved.targetStep === 3 && project.creative && !project.composition && project.clipBatchId) {
@@ -878,21 +953,25 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       }
     }
 
-    function onStep1ProductInput(value){state.nameEdited=true;state.productName=value;matchProductImage();if(state.isSmartInferred&&!state.tagsEdited)state.tags=inferSmartTags(value);invalidateBrief();syncProductImageDOM();syncSellingTags()}
+    function onStep1ProductInput(value){state.nameEdited=true;state.productName=value;matchProductImage();state.suggestedTags=[];state.imageAutofillApplied=false;const hint=document.getElementById('image-autofill-hint');if(hint)hint.hidden=true;invalidateBrief();syncProductImageDOM();syncSellingTags();saveCurrentDraftSilently()}
 
     function toggleTag(tag){state.tagsEdited=true;state.isSmartInferred=false;state.tags=state.tags.includes(tag)?state.tags.filter(value=>value!==tag):[...state.tags,tag];invalidateBrief();syncSellingTags();saveCurrentDraftSilently()}
 
     function presetImageUrl(product) {
-      return 'assets/presets/' + product.id + '.jpg';
+      return product.imageUrl;
     }
 
     function chooseProductImage(id) {
       const product = PRODUCTS.find(product => product.id === id);
       if (!product) return;
+      if(state.productName.trim() && findProduct(state.productName)!==product)
+        return showToast('这是'+product.name+'的示例图。请上传自己的商品图，或先修改品名');
+      if(state.productImageUrl===presetImageUrl(product))return;
+      if(state.productImageUrl &&
+         !confirm('用示例图替换当前商品图？'))return;
       resetImageQuality(state);
       state.productName = product.name;
-      state.tags = [...product.tags];
-      state.isSmartInferred = true;
+      state.nameEdited=true;
       state.productImageUrl = presetImageUrl(product);
       state.imageCropCenter = .5;
       state.imageCropSource = state.productImageUrl;
@@ -930,7 +1009,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function submitStep1() {
       if (!state.productName.trim()) return triggerInputShake(document.getElementById('step1-product-input'));
-      if (!state.tags.length) state.tags = inferSmartTags(state.productName);
+      if(state.pendingPromo!=null)return updatePromo(state);
+      if(state.creative)return goToStep(state.composition?4:2);
       return requestCreative(false);
     }
 
@@ -969,14 +1049,15 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const project = state;
       const controller = new AbortController();
       const signal = controller.signal;
+      project.taskState='running';
       project.generation = controller;
       project.isGeneratingVideo = true;
       project.genStartedAt ||= Date.now();
-      project.genStatuses = project.clips.map(clip => clip ? 'done' : 'filming');
-      project.genMessages = project.clips.map(clip => clip ? '已复用本地素材' : '演示分镜加载');
+      project.genStatuses = project.clips.map(clip => clip ? 'done' : 'pending');
+      project.genMessages = project.clips.map(clip => clip ? '已复用素材' : resumeOnly?'正在查询原任务':'等待加载样片');
       project.genProgress = 0;
       project.genMessage = '正在准备拍摄';
-      goToStep(3);
+      if(project.step===3)syncGenerationDOM();else goToStep(3);
       const queueTimer = setInterval(() => {
         if (state === project && project.step === 3) syncGenerationDOM();
       }, 1000);
@@ -993,14 +1074,14 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
           const creative = await demoData('/creative', creativeParams(project), signal);
           project.creative.socialCopy = creative.socialCopy;
         }
-        const batch = await playback.generateVideoBatch(project, job => {
+        const batch = project.clips.every(Boolean) ? {clips:project.clips} : await playback.generateVideoBatch(project, job => {
           if (signal.aborted) return;
           for (const child of job.children || []) {
             const i = child.index;
             project.clipJobIds[i] = child.jobId || project.clipJobIds[i];
             project.genMessages[i] = child.message;
             project.genStatuses[i] = child.status === 'succeeded' ? 'done'
-              : child.status === 'failed' ? 'failed'
+              : ['failed','interrupted'].includes(child.status) ? 'failed'
               : child.status === 'queued' ? 'queued' : 'filming';
             if (child.status === 'succeeded' && child.result?.videoUrl) {
               project.clips[i] = { videoUrl: child.result.videoUrl };
@@ -1017,14 +1098,21 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         saveCurrentDraftSilently(project);
 
         report(76, '演示 · 配音与字幕对齐');
-        const voiceTrack = await playback.updateVoiceover(project.creative.voiceover.trim(), signal, project);
-        if (signal.aborted) return;
+        const text=project.creative.voiceover.trim();
+        const track=project.voiceTrack;
+        if(!track || track.text!==text || track.voicePreset!==project.voiceStyle){
+          const voiceTrack=await playback.updateVoiceover(text,signal,project);
+          if(signal.aborted)return;
+          project.voiceTrack=voiceTrack;
+          project.composeJobId=null;
+          saveCurrentDraftSilently(project);
+        }
         report(85, '演示 · 配乐与成片预览');
-        const result = await playback.compose(project.clips, voiceTrack, project.player.bgm, job => {
-          if (job.message !== project.genMessage) report(90, job.message);
-        }, signal, project);
-        if (signal.aborted) return;
-        project.voiceTrack = voiceTrack;
+        const onCompose=job=>{if(!signal.aborted && job.message!==project.genMessage)report(90,job.message)};
+        const result=await playback.compose(project.clips,project.voiceTrack,project.player.bgm,onCompose,signal,project);
+        if(signal.aborted)return;
+        project.composeJobId=null;
+        project.taskState='';
         project.desiredBgm = project.player.bgm;
         project.composition = result;
         project.genProgress = 100;
@@ -1039,7 +1127,10 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       } catch (error) {
         if (signal.aborted) return;
         project.isGeneratingVideo = false;
-        project.genMessage = error.message;
+        const complete=project.clips.every(Boolean);
+        if((error.jobFailed||error.jobInterrupted||error.jobMissing)&&complete)project.composeJobId=null;
+        project.taskState=complete?'finish':error.jobMissing?'missing':error.jobFailed||error.jobInterrupted?'failed':'unknown';
+        project.genMessage = error.message || '暂时无法确认任务进度';
         saveCurrentDraftSilently(project);
         if (state === project && project.step === 3) {
           syncGenerationDOM();
@@ -1336,6 +1427,9 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
      * ============================================================================
      */
     function invalidateBrief() {
+      if(state.pendingPromo!=null){state.storePromo=state.pendingPromo;state.pendingPromo=null}
+      state.mediaError='';
+      state.appliedRevision=state.composeRevision;
       creativeHistory.delete(state);
       invalidatePublishBrief(state);
       state.briefRevision += 1;
@@ -1351,10 +1445,11 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       state.genStartedAt = 0;
       state.maxStep = 1;
       renderHeader();
+      syncPromoActions();
     }
 
     function creativeParams(project) {
-      const sceneTags = ['早八续命', '期末周自习', '秋日暖饮', '清爽解腻', '颜值出片'];
+      const sceneTags = SCENE_TAGS;
       return {
         productName: project.productName,
         imageUrl: project.productImageUrl,
@@ -1419,7 +1514,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function generationStatusMarkup(status) {
       if(!classicLayout()){
-        const labels={done:'已完成',failed:'可重试',queued:'排队中',filming:'生成中'};
+        const labels={unknown:'待查询',done:'已完成',failed:'可重试',queued:'排队中',filming:'生成中'};
         const check=status==='done'?'<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" pathLength="1"/></svg>':'';
         return `<span class="shot-status">${check}${labels[status]||'等待生成'}</span>`;
       }
@@ -1430,22 +1525,27 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function syncGenerationDOM(){
       if(state.step!==3)return;
-      const title=document.getElementById('gen-headline'),number=document.getElementById('gen-percent'),fill=document.getElementById('gen-progress-fill');
+      const title=document.getElementById('gen-headline'),fill=document.getElementById('gen-progress-fill');
+      const done=state.clips.filter(Boolean).length;
+      document.getElementById('gen-count').textContent=done+' / 3 镜头完成';
+      document.getElementById('gen-explain').textContent=taskExplanation();
+      document.getElementById('gen-leave').textContent=state.isGeneratingVideo?'停止等待，返回分镜':'返回分镜';
+      document.getElementById('gen-home').hidden=!state.isGeneratingVideo;
       if(title)title.textContent=getGenStatusHeadline();
-      if(number)number.textContent=state.genProgress+'%';
-      if(fill)fill.style.transform=`scaleX(${state.genProgress/100})`;
-      document.querySelector('[role=progressbar]')?.setAttribute('aria-valuenow',String(state.genProgress));
+
+      if(fill)fill.style.transform=`scaleX(${done/3})`;
+      document.querySelector('[role=progressbar]')?.setAttribute('aria-valuenow',String(done));
       const hint=document.getElementById('gen-queue-hint');
       if(hint){hint.classList.toggle('opacity-0',!generationQueueHint());hint.setAttribute('aria-hidden',String(!generationQueueHint()));}
       const retry=document.getElementById('gen-retry');
-      if(retry){retry.hidden=state.isGeneratingVideo;retry.textContent=state.clips.every(Boolean)?'重试配音与合成':'仅重试未完成镜头';}
+      if(retry){retry.hidden=state.isGeneratingVideo;retry.textContent=taskAction();}
       document.querySelectorAll('.gen-card').forEach((card,index)=>{
-        const status=state.genStatuses[index];
+        const status=!state.isGeneratingVideo&&['queued','filming','pending'].includes(state.genStatuses[index])?'unknown':state.genStatuses[index];
         if(card.dataset.genStatus!==status){
           card.dataset.genStatus=status;
           card.querySelector('.gen-status-slot').innerHTML=generationStatusMarkup(status);
         }
-        const active=status==='queued'||status==='filming';
+        const active=state.isGeneratingVideo&&(status==='queued'||status==='filming');
         for(const [name,enabled] of [['is-shimmer',active],['border-blue-600',status==='done'],
           ['ring-2',active||status==='done'],['ring-blue-600/15',status==='done'],
           ['border-blue-300',active],['ring-blue-600/10',active],['border-slate-200/80',!active&&status!=='done']]){
@@ -1533,23 +1633,17 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function findProduct(name) {
       const value = (name || '').trim();
-      return PRODUCTS.find(product => product.keywords.some(keyword => value.includes(keyword)));
+      return PRODUCTS.find(product => value!=='' && value===product.name);
     }
 
     function matchProductImage() {
-      if (state.imageSource === 'upload') return;
-      const product = findProduct(state.productName);
-      if (product && product.id !== state.removedProductId) {
-        state.productImageUrl = presetImageUrl(product);
-        state.imageSource = 'auto';
-        state.isSampleImage = false;
-      } else if (!product || state.imageSource === 'removed') {
-        state.productImageUrl = null;
-        state.isSampleImage = false;
-      }
+      if (!state.selectedPresetId || state.selectedPresetId===findProduct(state.productName)?.id) return;
+      resetImageQuality(state);
+      state.productImageUrl=null;
+      state.imageCropSource=null;
+      state.imageSource='removed';
+      state.isSampleImage=false;
     }
-
-
 
     function migrateCreative(creative) {
       if (!creative) return null;
@@ -1832,25 +1926,24 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                   placeholder="例如：千目抹茶、生椰拿铁"
                   class="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 focus:ring-[3px] focus:ring-blue-600/10 outline-none text-[15px] text-slate-900 transition"
                 />
-                <p id="image-autofill-hint" class="autofill-hint" ${state.imageAutofillApplied?'':'hidden'}>已根据图片自动识别，不对可直接改</p>
+                <p id="image-autofill-hint" class="autofill-hint" ${state.imageAutofillApplied?'':'hidden'}>请核对识别的品名，图片建议需手动勾选</p>
               </div>
 
               <div>
                 <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
                   <span class="text-[14.5px] font-semibold text-slate-900">场景与核心卖点</span>
-                  ${state.isSmartMatched
-                    ? '<span class="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-xs font-semibold">已按品名智能匹配</span>'
-                    : '<span class="text-xs text-slate-500">支持多选或自定义添加</span>'}
+                  <span class="text-xs text-slate-500">选填 · 只使用你勾选的内容</span>
                 </div>
                 <div id="selling-tag-group" class="flex flex-wrap gap-2">
-                  ${state.allTags.map(tag => {
+                  ${['商品卖点','饮用场景'].map((label,i)=>`<strong class="w-full text-xs text-slate-500">${label}</strong>`+
+                    state.allTags.filter(tag=>SCENE_TAGS.includes(tag)===Boolean(i)).map(tag => {
                     const active = state.tags.includes(tag);
                     return `
                       <button type="button" data-tag="${escapeHtml(tag)}" onclick="toggleTag(this.dataset.tag)" aria-pressed="${active}" class="min-h-[36px] px-3.5 rounded-full text-[13px] border transition active:scale-[0.97] ${active ? 'bg-blue-600 border-blue-600 text-white font-semibold shadow-sm' : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 font-medium'}">
-                        ${escapeHtml(tag)}
+                        ${escapeHtml(tag)}${!active && (state.suggestedTags||[]).includes(tag)?' · 图片建议':!active && inferSmartTags(state.productName).includes(tag)?' · 品名建议':''}
                       </button>
                     `;
-                  }).join('')}
+                  }).join('')).join('')}
                 </div>
                 <div class="mt-3 flex items-center gap-2 max-w-[400px]">
                   <input
@@ -1868,7 +1961,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                 </div>
               </div>
               <div class="store-promo-field"><label for="store-promo-input">门店名或活动<span>（选填）</span></label>
-                <input id="store-promo-input" value="${escapeHtml(state.storePromo||'')}" maxlength="100" oninput="onStorePromoInput(this.value)" placeholder="例如：南门转角咖啡 · 第二杯半价" />
+                <input id="store-promo-input" value="${escapeHtml(state.pendingPromo??state.storePromo??'')}" maxlength="100" oninput="onStorePromoInput(this.value)" placeholder="例如：南门转角咖啡 · 第二杯半价" />
+                <p id="promo-impact" hidden></p>
               </div>
             </div>
 
@@ -1877,7 +1971,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
               <div>
                 <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
                   <span class="text-[14.5px] font-semibold text-slate-900">商品实拍图</span>
-                  <span class="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-xs font-semibold">${state.rhythmId==='vibe-visit'?'镜头 3 主体参考':`将作为镜头 ${photoShotNum} 首帧`}</span>
+                  <span class="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-600 text-xs font-semibold">${state.rhythmId==='visual-impact'?'三镜主体参考':state.rhythmId==='vibe-visit'?'镜头 3 主体参考':`将作为镜头 ${photoShotNum} 首帧`}</span>
                 </div>
 
                 ${hasPreview ? `
@@ -1885,7 +1979,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                     ${renderProductCropPreview()}
                     <div class="px-3.5 py-3 bg-white border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
                       <span class="text-[13px] font-semibold text-slate-800">
-                        ${state.imageSource==='upload' ? '已上传本地实拍图' : `预置示例图 · ${escapeHtml(getPreset(state.selectedPresetId).name)}`}
+                        ${state.imagePolish?.status==='ready'&&!state.imagePolish.isMock?'AI 润色图':state.selectedPresetId ? `示例图 · ${escapeHtml(getPreset(state.selectedPresetId).name)}` : state.imageSource==='upload'?'已上传实拍图':'原片参考图'}
                       </span>
                       <div class="flex items-center gap-1.5">
                         <label tabindex="0" onkeydown="activateFileLabel(event)" class="inline-flex items-center justify-center min-h-[34px] px-3 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-xs font-semibold text-slate-700 cursor-pointer transition">
@@ -1909,7 +2003,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                       </svg>
                     </div>
                     <div class="text-[14.5px] font-semibold text-slate-900">点击或拖拽上传商品实拍图</div>
-                    <div class="text-xs text-slate-500 mt-1">支持 JPG / PNG，无图也可一键选下方示例图</div>
+                    <div class="text-xs text-slate-500 mt-1">支持 JPG / PNG · 不上传将按文字生成</div>
                     <input aria-label="上传商品实拍图" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" onchange="handleFileUpload(event)" />
                   </label>
                 `}
@@ -1919,12 +2013,13 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
               <!-- 5 张严格 1:1 正方形预置缩略图 -->
               <div>
-                <div class="text-xs font-semibold text-slate-500 mb-2.5">或一键选用 5 款预置示例图：</div>
+                <div class="text-xs font-semibold text-slate-500 mb-2.5">同名商品可手动使用示例图 · 非门店实拍</div>
                 <div class="preset-row grid grid-cols-5 gap-2">
                   ${PRESET_VIDEOS.map(drink => {
                     const selected = state.productImageUrl === drink.poster;
+                    const mismatch=state.productName.trim() && state.productName.trim()!==drink.name;
                     return `
-                      <button type="button" onclick="pickStep1Preset('${drink.id}')" class="flex flex-col items-center gap-1.5 p-1 rounded-xl border-2 transition active:scale-95 ${selected ? 'border-blue-600 bg-blue-50' : 'border-transparent bg-slate-50 hover:bg-blue-50/60'}" title="${escapeHtml(drink.name)}">
+                      <button type="button" ${mismatch?'disabled style="opacity:.45"':''} onclick="pickStep1Preset('${drink.id}')" class="flex flex-col items-center gap-1.5 p-1 rounded-xl border-2 transition active:scale-95 ${selected ? 'border-blue-600 bg-blue-50' : 'border-transparent bg-slate-50 hover:bg-blue-50/60'}" title="${escapeHtml(drink.name)}">
                         <div class="w-full aspect-square rounded-lg overflow-hidden bg-slate-200">
                           ${renderCoverImg(drink.poster, drink.name, drink.id)}
                         </div>
@@ -2014,15 +2109,14 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       </div>`;
     }
 
-    // Preview frames belong to the current creative only. Never replace the Seedance input.
     function boardReference(index,sampleOnly=false) {
       const rhythm=getRhythm(state.rhythmId);
-      if(index===rhythm.productShotIndex && state.productImageUrl)
-        return {images:[state.productImageUrl],label:'商品参考'};
+      if(!sampleOnly && (rhythm.id==='visual-impact'||index===rhythm.productShotIndex) && state.productImageUrl)
+        return {images:[state.productImageUrl],label:state.selectedPresetId?'示例商品图 · 会用于生成':'商品图 · 会用于生成'};
       if(rhythm.id==='visual-impact' && findProduct(state.productName)?.id==='matcha-latte')
-        return boardFrames('matcha',index,'样片参考');
+        return boardFrames('matcha',index,'样片构图 · 仅示意');
       const film={'visual-impact':'pearl_milk_tea','pain-point':'coconut_latte','vibe-visit':'rose_latte'}[rhythm.id];
-      return boardFrames(film,index,'模板参考');
+      return boardFrames(film,index,'模板构图 · 仅示意');
     }
 
     function boardFrames(film,index,label){
@@ -2265,6 +2359,7 @@ function enterPreview(){
         delete project.shotEdits[index];
         button.disabled = false;
         button.textContent = '保存画面';
+        if(state===project && project.step===4)updateExportState(project);
       }
     }
 
@@ -2350,6 +2445,7 @@ function enterPreview(){
             </div>
           </div>
 
+          <p class="mt-6 text-sm text-slate-600">${shootingSummary()}</p>
           <div class="mt-6 flex items-center justify-between gap-3">
             <button type="button" onclick="goToStep(1)" class="min-h-[42px] px-4 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-sm font-semibold text-slate-700 active:scale-[0.97] transition">← 返回修改</button>
             <button type="button" onclick="startGeneration()" ${state.isGeneratingCreative||state.voiceRefreshing?'disabled':''} class="min-h-[44px] px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-[14.5px] font-semibold shadow-[0_6px_18px_rgba(37,99,235,0.24)] active:scale-[0.97] transition">演示生成流程 →</button>
@@ -2360,22 +2456,24 @@ function enterPreview(){
 
     function renderStep3() {
       const dir = getCurrentDirection();
-      const scaleVal = (state.genProgress / 100).toFixed(3);
+      const done=state.clips.filter(Boolean).length,scaleVal=done/3;
       return `
         <div class="max-w-[980px] mx-auto px-4 sm:px-7 pt-8 pb-20 view-enter">
           <div class="bg-white rounded-[20px] border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.04)] p-6 sm:p-7 mb-5">
             <div class="flex items-center justify-between gap-4 flex-wrap">
-              <h2 id="gen-headline" class="text-[19px] font-bold text-slate-900">${escapeHtml(getGenStatusHeadline())}</h2>
-              <div class="flex items-center gap-4">
-                <span id="gen-percent" class="num text-[26px] font-extrabold text-blue-600">${state.genProgress}%</span>
-                <button type="button" onclick="cancelGeneration()" class="min-h-[36px] px-3 rounded-xl text-[13px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">取消并返回修改</button>
-              </div>
+              <h2 id="gen-headline" role="status" class="text-[19px] font-bold text-slate-900">${escapeHtml(getGenStatusHeadline())}</h2>
+              <span id="gen-count" class="num text-sm font-bold text-blue-600">${done} / 3 镜头完成</span>
             </div>
-            <div role="progressbar" aria-label="视频生成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${state.genProgress}" class="mt-4 w-full h-2 rounded-full bg-blue-50 overflow-hidden">
+            <div role="progressbar" aria-label="已完成镜头" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${done}" class="mt-4 w-full h-2 rounded-full bg-blue-50 overflow-hidden">
               <div id="gen-progress-fill" class="w-full h-full rounded-full origin-left transition-transform duration-300" style="background: linear-gradient(90deg, #1D4ED8 0%, #2563EB 55%, #60A5FA 100%); transform: scaleX(${scaleVal});"></div>
             </div>
-            <p id="gen-queue-hint" aria-live="polite" aria-hidden="${!generationQueueHint()}" class="mt-3 text-xs leading-relaxed text-slate-400 transition-opacity ${generationQueueHint()?'':'opacity-0'}">云端算力高峰排队中，已自动保存进度，可随时去草稿箱查看</p>
-            <button id="gen-retry" type="button" onclick="startGeneration()" ${state.isGeneratingVideo?'hidden':''} class="mt-3 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">仅重试未完成镜头</button>
+            <p id="gen-explain" class="task-note">${escapeHtml(taskExplanation())}</p>
+            <p id="gen-queue-hint" aria-live="polite" aria-hidden="${!generationQueueHint()}" class="task-note">等待已超过两分钟，可从草稿箱查看任务。</p>
+            <div class="task-actions">
+              <button id="gen-home" onclick="goHome()" ${state.isGeneratingVideo?'':'hidden'}>回首页，继续生成</button>
+              <button id="gen-leave" onclick="cancelGeneration()">${state.isGeneratingVideo?'停止等待，返回分镜':'返回分镜'}</button>
+              <button id="gen-retry" class="primary" onclick="continueTask()" ${state.isGeneratingVideo?'hidden':''}>${taskAction()}</button>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -2632,10 +2730,18 @@ function enterPreview(){
       </section>`;
     }
 
+    function reviewReshoot(index){
+      closeExportModal();
+      if(state.openTweakIndex!==index)toggleTweakDrawer(index);
+      const card=document.getElementById('scene-card-'+index);
+      card?.scrollIntoView({block:'center',behavior:'smooth'});
+      card?.querySelector('[data-tweak-button]')?.focus({preventScroll:true});
+    }
+
     function renderExportModalContent(){
       const focused=document.activeElement,action=focused?.dataset.modalAction,selection=action==='text'?[focused.selectionStart,focused.selectionEnd]:null;
       renderExportModal();
-      const blocked=hasPendingMedia(state)||voiceIsDirty()||state.mediaError,download=document.querySelector('[data-modal-action=download]');if(download){download.disabled=Boolean(blocked);download.querySelector('span').textContent=hasPendingMedia(state)?'正在合成':voiceIsDirty()?'更新配音后导出':state.mediaError?'请先重新合成':'下载样片 MP4'}
+      const blocked=hasPendingMedia(state)||voiceIsDirty()||state.mediaError,download=document.querySelector('[data-modal-action=download]');if(download){download.disabled=Boolean(blocked);download.querySelector('span').textContent=hasPendingMedia(state)?'正在合成':voiceIsDirty()?'更新配音后导出':state.mediaError?'请先重新合成':state.creative.clips.some(c=>c.pendingVisualEdit)?'下载上次完成版':'下载样片 MP4'}
       if(action){const target=document.querySelector(`[data-modal-action="${action}"]:not(:disabled)`);target?.focus({preventScroll:true});if(selection)target?.setSelectionRange(...selection)}
     }
 
@@ -2660,9 +2766,9 @@ function enterPreview(){
     }
 
     function renderProductCropPreview() {
-      return `<div class="product-crop-stage" onpointerdown="beginProductCrop(event)" onpointermove="moveProductCrop(event)" onpointerup="endProductCrop(event)" onpointercancel="endProductCrop(event)" onlostpointercapture="endProductCrop(event)" onkeydown="keyProductCrop(event)" tabindex="0" role="group" aria-label="${state.rhythmId==='vibe-visit'?'9:16主体参考安全区':'9:16首帧安全区'}，横图可左右拖动或按方向键调整">
+      return `<div class="product-crop-stage" onpointerdown="beginProductCrop(event)" onpointermove="moveProductCrop(event)" onpointerup="endProductCrop(event)" onpointercancel="endProductCrop(event)" onlostpointercapture="endProductCrop(event)" onkeydown="keyProductCrop(event)" tabindex="0" role="group" aria-label="${state.rhythmId!=='pain-point'?'9:16主体参考安全区':'9:16首帧安全区'}，横图可左右拖动或按方向键调整">
         <img class="crop-backdrop" src="${escapeHtml(state.productImageUrl)}" alt="" draggable="false" aria-hidden="true">
-        <div class="crop-safe-window"><img class="crop-inner-backdrop" src="${escapeHtml(state.productImageUrl)}" alt="" draggable="false" aria-hidden="true"><img class="crop-source" src="${escapeHtml(state.productImageUrl)}" alt="${escapeHtml(state.productName)}，9:16${state.rhythmId==='vibe-visit'?'主体参考':'首帧'}预览" draggable="false" onload="configureProductCrop(this)"></div>
+        <div class="crop-safe-window"><img class="crop-inner-backdrop" src="${escapeHtml(state.productImageUrl)}" alt="" draggable="false" aria-hidden="true"><img class="crop-source" src="${escapeHtml(state.productImageUrl)}" alt="${escapeHtml(state.productName)}，9:16${state.rhythmId!=='pain-point'?'主体参考':'首帧'}预览" draggable="false" onload="configureProductCrop(this)"></div>
         <div id="image-polish-overlay">${renderImagePolishOverlay()}</div>
         <span class="crop-mode-label" data-crop-label>9:16 竖屏安全区</span>
         <span class="crop-hint" data-crop-hint>左右拖动微调画面</span>
@@ -2768,7 +2874,7 @@ function enterPreview(){
       if (invalidateRead) project.imageFileReadVersion = (project.imageFileReadVersion || 0) + 1;
       project.imageQualityController?.abort();
       project.imageQualityController = null;
-      project.imageQuality = null;
+      project.imageQuality = null;project.suggestedTags=[];project.imageAutofillApplied=false;
     }
 
     function resetImagePolish(project) {
@@ -2992,7 +3098,7 @@ function enterPreview(){
         project.productImageUrl=data;project.imageCropCenter=.5;project.imageCropSource=data;project.imageSource='upload';project.isSampleImage=false;
         invalidateBrief();
         const qualityCheck=checkUploadedImageQuality(project,data);
-        saveCurrentDraftSilently();syncProductImageDOM();syncImageQualityDOM();
+        saveCurrentDraftSilently();syncProductImageDOM();syncSellingTags();syncImageQualityDOM();
         await qualityCheck;
       } catch(error) { if(state===project && project.imageFileReadVersion===version)showToast(error.message); }
     }
@@ -3015,10 +3121,13 @@ function enterPreview(){
         case 1: app.innerHTML = renderStep1();
           if(state.exampleOnly){
             const field=document.getElementById('step1-product-input');
-            field.insertAdjacentHTML('afterend','<p class="example-help">已填入示例，可以改成你的新品</p>');
+            field.insertAdjacentHTML('afterend','<p class="example-help">已沿用拍摄风格、音色和配乐，请填写自己的商品</p>');
             field.addEventListener('input',()=>{state.exampleOnly=false;app.querySelector('.example-help')?.remove()},{once:true});
           }break;
-        case 2: app.innerHTML = renderStep2(); syncDirectorNarration(); break;
+        case 2:
+          if(state.taskState)app.innerHTML=taskPanel();
+          else {app.innerHTML=renderStep2();syncDirectorNarration()}
+          break;
         case 3: app.innerHTML = renderStep3(); break;
         case 4: {
           app.innerHTML = renderStep4();
@@ -3032,6 +3141,14 @@ function enterPreview(){
         }
       }
       if(state.step===0||state.step===1)syncSamplePlayers();
+      if(state.step===1)syncPromoActions();
+      if([1,2,4].includes(state.step)&&!(state.step===2&&state.taskState)){
+        app.firstElementChild.insertAdjacentHTML('afterbegin',`<div class="draft-tools">
+          <span role="status" id="draft-save-status"></span>
+          ${state.step===4?'<button type="button" onclick="editPromo()">修改门店或活动</button>':''}
+          <button type="button" onclick="showVersions()">历史版本</button></div>`);
+        syncDraftBadge();
+      }
       if(state.step===4)void ensurePublishCopy(state);
       animateDirectorRhythm(previousRhythm);
     }
@@ -3276,22 +3393,22 @@ function enterPreview(){
       el.innerHTML = state.drafts.map(d => {
         const preset = getPreset(d.presetId);
         const rhythm = getRhythm(d.rhythmId);
-        const stageLabel = d.step >= 4 ? '已成片' : '分镜草稿';
+        const stageLabel = d.step===3?'生成任务':d.taskState==='paused'?'已停止等待':d.taskState==='failed'?'有镜头未完成':d.taskState?'任务待继续':d.pendingPromo!=null?'活动待更新':d.step >= 4 ? '已成片' : d.step===1?'商品草稿':'分镜草稿';
         return `
           <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-500 flex items-center gap-3 transition">
             <!-- 严格 3:4 比例缩略图 + object-cover 防变形 -->
             <div class="w-[54px] aspect-[3/4] rounded-xl overflow-hidden shrink-0 bg-slate-200">
-              ${renderCoverImg(preset.poster, d.productName, preset.id)}
+              ${validPolishImage(d.productImageUrl)?renderCoverImg(d.productImageUrl, d.productName, preset.id):'<span class="draft-blank">草稿</span>'}
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(d.productName)}</div>
+              <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(d.productName||'未命名商品')}</div>
               <div class="num text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
                 <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 text-[11px] font-semibold">${escapeHtml(rhythm.name)}</span>
                 <span>${stageLabel}</span>
                 <span>· ${escapeHtml(d.updatedAt)}</span>
               </div>
               <div class="mt-2 flex items-center gap-2">
-                <button type="button" onclick="resumeDraft('${d.id}')" class="min-h-[28px] px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-xs font-semibold text-slate-700 transition">继续编辑</button>
+                <button type="button" onclick="resumeDraft('${d.id}')" class="min-h-[28px] px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-xs font-semibold text-slate-700 transition">${d.step===3||d.taskState?'查看任务':'继续编辑'}</button>
                 <button type="button" onclick="deleteDraft('${d.id}')" class="min-h-[28px] px-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">删除</button>
               </div>
             </div>
@@ -3416,6 +3533,8 @@ function enterPreview(){
       const activeBgm = getBgm(getBgmId(state.desiredBgm));
       const rhythm = getRhythm(state.rhythmId);
       const currentText = socialText();
+      const platform=platformName(state.promoTab);
+      const pending=state.creative.clips.flatMap((clip,i)=>clip.pendingVisualEdit?[i]:[]);
 
       body.innerHTML = `
         <div class="flex items-center justify-between gap-3 mb-5">
@@ -3425,6 +3544,11 @@ function enterPreview(){
           </button>
         </div>
 
+        ${pending.length?`<section class="export-warning" role="status">
+          <strong>第 ${pending.map(i=>i+1).join('、')} 镜的画面修改尚未生效</strong>
+          <p>当前视频仍使用原画面。可以直接下载完成版，或确认重拍后再导出。</p>
+          <div class="task-actions">${pending.map(i=>`<button onclick="reviewReshoot(${i})" ${hasPendingMedia(state)?'disabled':''}>去重拍第 ${i+1} 镜</button>`).join('')}</div>
+        </section>`:''}
         <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-between gap-4 flex-wrap mb-5">
           <div>
             <div class="text-[15px] font-bold text-slate-900">${escapeHtml(state.productName)} · 15秒成片</div>
@@ -3440,14 +3564,14 @@ function enterPreview(){
 
         <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
           <div class="inline-flex p-1 rounded-xl bg-slate-100">
-            <button type="button" data-modal-action="xhs" onclick="switchSocialTab('xhs')" class="min-h-[34px] px-3.5 rounded-lg text-[13px] font-semibold transition ${state.promoTab === 'xhs' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">小红书</button>
-            <button type="button" data-modal-action="douyin" onclick="switchSocialTab('douyin')" class="min-h-[34px] px-3.5 rounded-lg text-[13px] font-semibold transition ${state.promoTab === 'douyin' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">抖音</button>
+            <button type="button" data-modal-action="xhs" aria-pressed="${state.promoTab==='xhs'}" onclick="switchSocialTab('xhs')" class="min-h-[34px] px-3.5 rounded-lg text-[13px] font-semibold transition ${state.promoTab === 'xhs' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">小红书</button>
+            <button type="button" data-modal-action="douyin" aria-pressed="${state.promoTab==='douyin'}" onclick="switchSocialTab('douyin')" class="min-h-[34px] px-3.5 rounded-lg text-[13px] font-semibold transition ${state.promoTab === 'douyin' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">抖音</button>
           </div>
-          <span class="text-xs text-slate-500">可直接编辑发布文案与话题标签</span>
+          <span id="social-scope" role="status" class="text-xs text-slate-600">${socialScope()}</span>
         </div>
 
         <div class="relative rounded-2xl overflow-hidden ${state.socialRefreshing ? 'is-shimmer' : ''}">
-          <textarea data-modal-action="text" aria-label="宣发文案" maxlength="4000" oninput="onSocialCopyEdit(this.value)" class="w-full min-h-[132px] p-4 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm text-slate-900 leading-relaxed resize-y block transition">${escapeHtml(currentText)}</textarea>
+          <textarea data-modal-action="text" aria-label="${platform}发布文案" aria-describedby="social-scope" maxlength="4000" oninput="onSocialCopyEdit(this.value)" class="w-full min-h-[132px] p-4 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm text-slate-900 leading-relaxed resize-y block transition">${escapeHtml(currentText)}</textarea>
         </div>
 
         <div class="mt-3 flex items-center justify-end gap-2.5 flex-wrap">
@@ -3455,14 +3579,14 @@ function enterPreview(){
             <svg class="w-3.5 h-3.5 ${state.socialRefreshing ? 'animate-spin' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
             </svg>
-            <span>${state.socialRefreshing ? '生成文案中…' : '重新生成文案'}</span>
+            <span>${state.socialRefreshing ? '正在写'+platformName(state.socialRefreshing)+'版…' : '另写'+platform+'版'}</span>
           </button>
           <button type="button" data-modal-action="copy" onclick="copySocialCopy()" class="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-xl text-xs font-semibold active:scale-95 transition ${state.copySuccess ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-slate-700'}">
             ${state.copySuccess ? '✓ 已复制' : '复制文案'}
           </button>
         </div>
 
-        <!-- 重构后的清爽底栏：左不可点击安心提示 / 右干脆出口 -->
+        <p class="task-note">切换平台不会自动改写。编辑和另写只影响所选平台，复制后需自行发布。</p>
         <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
           <div class="inline-flex items-center gap-2 text-[13px] font-medium text-slate-500 select-none">
             ${renderAutoSaveMarkup(state.autoSaveStatus, 'export')}
@@ -3519,7 +3643,7 @@ function enterPreview(){
 
     function attachViewState(project){
       Object.defineProperties(project,{
-        allTags:{get:()=>[...new Set([...ALL_TAGS,...project.customTags,...project.tags])]},
+        allTags:{get:()=>[...new Set([...(project.suggestedTags||[]),...inferSmartTags(project.productName),...ALL_TAGS,...project.customTags,...project.tags])]},
         isSmartMatched:{get:()=>project.isSmartInferred},
         uploadedImageUrl:{get:()=>project.productImageUrl},
         selectedPresetId:{get:()=>PRODUCTS.find(item=>presetImageUrl(item)===project.productImageUrl||item.legacyImageUrl===project.productImageUrl)?.id||null},
@@ -3529,7 +3653,7 @@ function enterPreview(){
         openTweakIdx:{get:()=>project.openTweakIndex},
         regeneratingMap:{get:()=>({...project.regeneratingSet,...project.undoingSet})},
         drafts:{get:()=>loadDrafts().map(d=>({...d,step:d.targetStep,rhythmId:d.rhythmId||'pain-point',presetId:d.presetId||findProduct(d.productName)?.id}))},
-        completedCount:{get:()=>loadDrafts().filter(d=>d.composition).length},
+        completedCount:{get:()=>loadDrafts().filter(d=>d.targetStep===4).length},
         settings:{get:()=>preferences}
       });
       return project;
@@ -3564,12 +3688,16 @@ function enterPreview(){
     }
 
     function getGenStatusHeadline(){
-      if(classicLayout() || !state.isGeneratingVideo) return state.genMessage || '正在准备三幕画面与整片口播';
-      const count=state.genStatuses.filter(status=>status==='done').length;
-      return count<3 ? `已完成 ${count} / 3 个镜头` : '3 个镜头都好了，'+(state.genProgress<85?'正在准备配音与字幕':'正在混合配乐、字幕与画面');
+      if(!state.isGeneratingVideo)return state.genMessage||'任务进度待确认';
+      if(state.clips.every(Boolean))return state.genProgress>=85?'正在合成配乐、字幕和画面':'正在制作配音和字幕';
+      if(state.genStatuses.includes('filming'))return '正在生成画面';
+      if(state.genStatuses.includes('queued'))return '镜头正在排队';
+      return '正在确认镜头进度';
     }
 
     function syncDraftBadge(){
+      const label=document.getElementById('draft-save-status');
+      if(label)label.textContent=state.autoSaveStatus==='error'?'未保存，请检查浏览器存储':state.autoSaveStatus==='syncing'?'正在保存…':!state.draftStarted?'填写后自动保存':state.pendingPromo!=null?'草稿已保存 · 活动尚未应用':'已保存到本浏览器';
       const count=loadDrafts().length;
       document.querySelectorAll('[data-draft-count]').forEach(item=>{item.textContent=count;item.hidden=!count});
       const status=document.getElementById('step4-autosave-status');
@@ -3582,7 +3710,7 @@ function enterPreview(){
     }
 
     function applyPresetParameters(id){
-      const item=getPreset(id);closeAllOverlays();enterWithProduct(item.name);state.rhythmId=item.rhythmId;applyRhythmAudioDefaults();state.desiredBgm=state.player.bgm=getBgm(item.bgmId).name;state.tags=[...item.tags];render();
+      const item=getPreset(id);closeAllOverlays();enterWithProduct(state.heroInput||'',item.rhythmId,!state.heroInput);state.rhythmId=item.rhythmId;applyRhythmAudioDefaults();state.desiredBgm=state.player.bgm=getBgm(item.bgmId).name;saveCurrentDraftSilently();render();
     }
 
     function pickStep1Preset(id){chooseProductImage(id)}
@@ -3597,11 +3725,95 @@ function enterPreview(){
 
     function switchCreativeDirection(){return refreshCreative()}
 
+    function shootingSummary(){
+      const reuse=state.clips.filter(Boolean).length;
+      const waiting=state.clipJobIds.filter((id,i)=>id&&!state.clips[i]).length;
+      const source=!state.productImageUrl?'仅用文字':state.selectedPresetId?'示例商品图':state.imagePolish?.status==='ready'&&!state.imagePolish.isMock?'AI 润色图':state.imageSource==='upload'?'上传实拍图':'原片参考图';
+      return `本次拍摄 · ${boardVideoArgs(state,1).imageUrl?'第二幕用已确认的 AI 首帧':source} · 新拍 ${3-reuse-waiting} 镜 · 复用 ${reuse} 镜${waiting?' · 查询已有任务 '+waiting+' 镜':''}`;
+    }
     function startGeneration(){
-      if(boardsBusy())return showToast('正在生成效果图，完成后即可开拍');creativeHistory.delete(state);return startVideoGeneration()}
+      if(boardsBusy())return showToast('正在生成效果图，完成后即可开拍');
+      const start=()=>{creativeHistory.delete(state);return startVideoGeneration()};
+      const selectedFrame=boardVideoArgs(state,1).imageUrl;
+      if(selectedFrame&&!state.clips[1]){
+        const check=recoveryDialog('确认第二幕首帧',`
+          <img class="mx-auto w-32 rounded-xl" alt="已选 AI 首帧" src="${escapeHtml(selectedFrame)}">
+          <p>第二幕将从这张 AI 图开始，请核对商品外观和配料。</p>
+          <footer><button>返回检查</button><button class="primary">确认开拍</button></footer>`);
+        check.querySelector('footer button').onclick=()=>check.close();
+        check.querySelector('.primary').onclick=()=>{check.close();start()};
+        return;
+      }
+      if(!state.selectedPresetId || state.clips.every(Boolean))return start();
+      const dialog=recoveryDialog('确认本次商品图',`
+        <img class="mx-auto w-32 rounded-xl" alt="将使用的示例图" src="${escapeHtml(state.productImageUrl)}">
+        <p>${escapeHtml(state.productName)} · 这是示例图，生成画面可能与实物不同。</p>
+        <footer><button>换实拍</button><button>改用文字</button><button class="primary">确认用示例</button></footer>`);
+      const [replace,text,accept]=dialog.querySelectorAll('footer button');
+      replace.onclick=()=>{dialog.close();goToStep(1);document.getElementById('product-image-section')?.scrollIntoView({block:'center'})};
+      text.onclick=()=>{dialog.close();goToStep(1);clearProductImage();showToast('已移除示例图，请按文字重新生成分镜')};
+      accept.onclick=()=>{dialog.close();start()};
+    }
 
+    function taskExplanation(){
+      if(state.taskState==='unknown')return '暂时无法确认云端进度。先查询原任务，不会重复提交镜头。';
+      if(state.taskState==='missing')return '未找到原任务记录。重新提交可能重复计费，请核对后再决定。';
+      if(state.taskState==='failed')return '已完成的镜头会保留。只补未完成的镜头，新生成可能消耗额度。';
+      if(state.taskState==='finish')return state.composeJobId?'合成进度暂时未知。先查询原任务，不重拍。':'三个镜头都已保存，继续处理配音或合成，不重拍。';
+      if(state.taskState==='paused'&&state.clips.every(Boolean))return state.composeJobId||state.composeSubmission
+        ?'已停止等待，继续时将恢复演示。'
+        :'已停止等待。画面已保存，继续时只处理配音和合成。';
+      if(state.taskState==='paused')return '已停止等待。演示版保留已完成的镜头，继续时只补剩余部分。';
+      const saved=state.autoSaveStatus==='error'?'草稿未保存，请勿关闭页面。':state.autoSaveStatus==='syncing'?'正在保存进度。':'可在草稿箱查看任务。';
+      return saved+'回首页会继续处理，请保持本页打开。演示版仅加载本地样片，不计费。';
+    }
+    function taskAction(){
+      if(state.clips.every(Boolean))return state.composeJobId||state.composeSubmission?'查询合成任务':'继续制作成片';
+      if(state.taskState==='missing')return '确认重新提交';
+      if(state.taskState==='failed')return '补拍未完成的 '+state.clips.filter(c=>!c).length+' 镜';
+      return '继续演示';
+    }
+    function taskPanel(){
+      const rows=getCurrentDirection().clips.map((clip,i)=>`
+        <li><strong>镜头 ${i+1} · ${state.clips[i]?'已完成':state.genStatuses[i]==='failed'?'未完成':'待查询'}</strong>
+        <p>${escapeHtml(clip.desc)}</p></li>`).join('');
+      return `<section class="task-panel"><h2>${escapeHtml(state.productName)} · 已完成 ${state.clips.filter(Boolean).length} / 3 镜</h2>
+        <p class="task-note">${escapeHtml(taskExplanation())}</p>
+        <ol aria-label="原任务分镜">${rows}</ol>
+        <div class="task-actions"><button class="primary" onclick="continueTask()">${taskAction()}</button>
+        <button onclick="editTaskCopy()">另存分镜修改</button></div></section>`;
+    }
+    function continueTask(){
+      if(state.isGeneratingVideo)return;
+      if(state.taskState==='missing'&&!confirm('原记录未找到，重新提交未完成镜头可能重复计费。仍要继续吗？'))return;
+      const query=Boolean(state.clipBatchId)&&!['failed','missing'].includes(state.taskState);
+      return startVideoGeneration(query);
+    }
+    function editTaskCopy(step=2){
+      if(state.autoSaveStatus==='error')return showToast('原任务还未保存，请先检查浏览器存储');
+      if(!confirm('原任务保留在草稿箱。副本会沿用已完成镜头，未完成的镜头会重新加载样片。'))return;
+      const source=state;
+      const copy=createInitialState();
+      for(const key of ['productName','tags','customTags','nameEdited','tagsEdited','storePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
+        copy[key]=structuredClone(source[key]);
+      copy.player.bgm=source.player.bgm;
+      copy.step=step;copy.maxStep=2;
+      state=copy;
+      saveCurrentDraftSilently();
+      render();
+    }
     function cancelGeneration(){
-      state.generation?.abort();state.generation=null;state.isGeneratingVideo=false;saveCurrentDraftSilently();goToStep(2);showToast('已返回修改，已完成的素材会保留');
+      if(state.isGeneratingVideo){
+        state.taskState='paused';
+        state.generation?.abort();
+        state.generation=null;
+        state.isGeneratingVideo=false;
+      }
+      state.step=2;
+      state.maxStep=2;
+      saveCurrentDraftSilently();
+      render();
+      window.scrollTo({top:0});
     }
 
     function updateClipDesc(index,value){updateShotField(index,'sceneDesc',value)}
@@ -3687,10 +3899,16 @@ function enterPreview(){
     async function resumeDraft(id){closeDraftsDrawer();await openRecentProject(id)}
 
     function deleteDraft(id){
-      const drafts=loadDrafts(),removed=drafts.find(item=>item.id===id);if(!removed)return;
-      try{localStorage.setItem('xd_preview_draft_trash',JSON.stringify(removed));localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(drafts.filter(item=>item.id!==id)));liveProjects.delete(id);renderDraftsList();renderHeader();showToast('草稿已移出草稿箱')}catch{showToast('草稿箱暂时无法更新')}
+      const drafts=loadDrafts(),removed=drafts.find(item=>item.id===id);if(!removed||!confirm(removed.taskState?'删除将丢失任务入口，本地演示记录无法恢复。确认删除草稿和历史版本？':'删除这份草稿及其历史版本？此操作无法撤销。'))return;
+      try{localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(drafts.filter(item=>item.id!==id)));if(liveProjects.has(id))liveProjects.get(id).deleted=true;liveProjects.delete(id);DraftStore.remove(id).catch(()=>showToast('部分本地素材未能清理'));renderDraftsList();renderHeader();showToast('草稿已移出草稿箱')}catch{showToast('草稿箱暂时无法更新')}
     }
 
+    function platformName(tab){return tab==='xhs'?'小红书':'抖音'}
+    function socialScope(){
+      const name=platformName(state.promoTab);
+      if(state.socialEdits[state.promoTab]!==undefined)return name+'独立版 · 仅此平台';
+      return state.publishCopy?'沿用通用文案 · 修改仅限'+name:name+'初稿 · 仅此平台';
+    }
     function switchSocialTab(tab){state.promoTab=tab;state.copySuccess=false;renderExportModalContent()}
 
     function socialText(project=state,tab=project.promoTab){
@@ -3705,13 +3923,31 @@ function enterPreview(){
       return [copy.title,body,tags.join(' ')].join('\n\n');
     }
 
-    function onSocialCopyEdit(value){state.socialEdits[state.promoTab]=value;state.copySuccess=false;saveCurrentDraftSilently()}
+    function onSocialCopyEdit(value){
+      state.socialEdits[state.promoTab]=value;
+      state.copySuccess=false;
+      document.getElementById('social-scope').textContent=socialScope();
+      document.querySelector('[data-modal-action=copy]').textContent='复制文案';
+      saveCurrentDraftSilently();
+    }
 
     async function regenerateSocialCopy(){
       const project=state,tab=project.promoTab;if(project.socialRefreshing)return;
-      if(project.publishCopy){if(project.publishRefreshing)return;const edit=project.socialEdits[tab];await ensurePublishCopy(project,true);if(!project.publishMessage&&project.socialEdits[tab]===edit)delete project.socialEdits[tab];saveCurrentDraftSilently(project);updateExportState(project);return}
-      const original=socialText(project,tab);project.socialRefreshing=true;renderExportModalContent();
-      try{const copy=await demoData('/social-copy',{productName:project.productName,sellingPoints:project.tags,voiceover:project.creative.voiceover,storeName:preferences.storeName,storePromo:project.storePromo||undefined,platform:tab==='xhs'?'xiaohongshu':'douyin'});if(socialText(project,tab)===original){project.creative.socialCopy[tab]=copy;delete project.socialEdits[tab]}else notifyProject(project,'文案已手动修改，保留你的新文案');saveCurrentDraftSilently(project)}catch(error){notifyProject(project,error.message)}finally{project.socialRefreshing=false;updateExportState(project)}
+      const original=project.socialEdits[tab],key=publishCopyKey(project);
+      project.socialRefreshing=tab;
+      renderExportModalContent();
+      try{
+        const copy=await demoData('/social-copy',{productName:project.productName,sellingPoints:creativeParams(project).sellingPoints,
+          voiceover:project.creative.voiceover,storeName:preferences.storeName,storePromo:project.storePromo||undefined,
+          platform:tab==='xhs'?'xiaohongshu':'douyin'});
+        if(key!==publishCopyKey(project)||project.socialEdits[tab]!==original)
+          return notifyProject(project,'资料已修改，已保留新内容');
+        project.creative.socialCopy[tab]=copy;
+        project.socialEdits[tab]=socialText({...project,publishCopy:null,socialEdits:{}},tab);
+        project.copySuccess=false;
+        saveCurrentDraftSilently(project);
+      }catch(error){notifyProject(project,error.message)}
+      finally{project.socialRefreshing=false;updateExportState(project)}
     }
 
     async function copySocialCopy(){try{await navigator.clipboard.writeText(socialText());state.copySuccess=true;renderExportModalContent();setTimeout(()=>{state.copySuccess=false;updateExportState(state)},2000)}catch{showToast('复制失败，请选中文案手动复制')}}
@@ -3724,10 +3960,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
       imageGenerationEnabled=true;
       try{await loadBgmCatalog()}catch(error){showToast(error.message)}
       try {
-        const response=await fetch('assets/products/catalog.json?v=presets-unified-20261129', {cache:'no-store'});if(!response.ok)throw Error();PRODUCTS=await response.json();
+        const response=await fetch('assets/products/catalog.json?v=presets-1219a', {cache:'no-store'});if(!response.ok)throw Error();PRODUCTS=await response.json();
         const rhythms=['visual-impact','pain-point','pain-point','vibe-visit','visual-impact'],bgms=['funky','guitar','lofi','jazz','funky'];
         const samples=['现在只想炫一杯！焦糖香，奶油滑，黑珍珠超有嚼劲，喝一口就超满足！下课约个奶茶，直接冲呀！','下午满课嘴里想换个味？这杯千目抹茶茶味很足，混着牛奶喝很顺，冰块晃两下就很舒服，下课约搭子一起试试！','课间就想喝点顺口的？这杯生椰拿铁椰奶甜甜的，浓缩咖啡混进去刚刚好，冰冰凉凉不腻，拉上搭子一起去尝尝！','自习坐久了出来走走？窗边这杯玫瑰拿铁粉粉的，奶泡细细软软，上面还有花瓣，喝一口再和搭子拍张照吧！','早八之前先去小店一趟？这杯美式咖啡加了大块冰，入口冰凉又利落，咖啡味很直接，喊上搭子拿杯再去上课！'];
-        PRESET_VIDEOS.push(...PRODUCTS.map((p,i)=>({...p,poster:'assets/presets/'+p.id+'.jpg',rhythmId:rhythms[i],bgmId:bgms[i],sampleVoiceover:samples[i]})));
+        PRESET_VIDEOS.push(...PRODUCTS.map((p,i)=>({...p,poster:p.imageUrl,rhythmId:rhythms[i],bgmId:bgms[i],sampleVoiceover:samples[i]})));
       } catch {showToast('商品图未加载，请刷新页面重试')}
       
       try{SAMPLE_TEMPLATES=await demoData('/samples')}catch{showToast('样片暂未加载，可继续创作')}
@@ -3778,9 +4014,9 @@ function homeSetup(){
  };
  root.querySelector('.home-inspiration').insertAdjacentHTML('afterend','<div class="home-steps"><strong>4 步就出片</strong>写新品名 <span>→</span> 确认 3 个镜头 <span>→</span> 自动拍 <span>→</span> 导出</div>');
 }
-function adoptStyle(id,example){
+function adoptStyle(id){
  const name=state.heroInput.trim();
- enterWithProduct(name||example,id,!name);
+ enterWithProduct(name,id,!name);
 }
 function openMatchaFilm(){
  stopSamplePreview();
@@ -3841,4 +4077,156 @@ function homeCards(grid){
  if(touch){observer=new IntersectionObserver(center,{threshold:[0,.48,.55,1]});observer.observe(grid)}
  center();
  disposeHome=()=>{clearTimeout(timer);observer?.disconnect();grid.onscroll=null;disposeHome=null};
+}
+
+// An activity edit is staged separately so that the previous video remains usable.
+function editPromo(){
+  goToStep(1);
+  const field=document.getElementById('store-promo-input');
+  field?.focus();
+  field?.scrollIntoView({block:'center'});
+}
+function syncPromoActions(){
+  const button=document.getElementById('generate-creative-button');
+  const notice=document.getElementById('promo-impact');
+  if(!button||!notice)return;
+  notice.hidden=!state.creative;
+  if(!state.creative){syncImageQualityDOM();return}
+  const changed=state.pendingPromo!=null;
+  button.textContent=changed?'确认更新范围 →':state.composition?'返回原片 →':'返回分镜 →';
+  notice.innerHTML=(state.composition?'只改活动会保留三个镜头，更新口播、字幕和发布文案。':'只改活动会保留分镜，更新口播和发布文案。')+
+    (changed?'<button type="button" onclick="discardPromo()">取消修改</button>':'');
+}
+function discardPromo(){
+  state.pendingPromo=null;
+  document.getElementById('store-promo-input').value=state.storePromo;
+  saveCurrentDraftSilently();
+  syncPromoActions();
+}
+function recoveryDialog(title,content){
+  const dialog=document.createElement('dialog');
+  dialog.className='recovery-dialog';
+  dialog.setAttribute('aria-label',title);
+  dialog.innerHTML=`<header><h2>${title}</h2><button type="button" aria-label="关闭" autofocus>×</button></header>${content}`;
+  dialog.querySelector('header button').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+function updatePromo(project){
+  const completed=Boolean(project.composition);
+  const value=project.pendingPromo.trim();
+  if(completed&&(project.mediaError||voiceIsDirty(project)||project.creative.clips.some(clip=>clip.pendingVisualEdit)))return showToast('请先返回预览页处理尚未合成的修改');
+  if(value===project.storePromo)return discardPromo();
+  const dialog=recoveryDialog('确认修改活动',`
+    <p>原活动 · ${escapeHtml(project.storePromo||'未填写')}</p>
+    <strong>${escapeHtml(value||'移除活动信息')}</strong>
+    <p>${completed?'保留三个镜头和配乐，不重拍。重新生成口播、配音、字幕和发布文案，再合成新版。':'保留分镜和已有镜头，重新生成口播和发布文案。'}手改文案也会更新。</p>
+    <p role="status">${completed?'更新失败仍可下载原片。':'更新失败保留原稿。'}</p>
+    <footer><button type="button">继续编辑</button><button type="button" class="primary">确认更新</button></footer>`);
+  const status=dialog.querySelector('[role=status]');
+  const [cancel,submit]=dialog.querySelectorAll('footer button');
+  cancel.onclick=()=>dialog.close();
+  submit.onclick=async()=>{
+    const control=new AbortController();
+    dialog.oncancel=()=>control.abort();
+    dialog.querySelector('header button').onclick=()=>{control.abort();dialog.close()};
+    cancel.onclick=()=>{control.abort();dialog.close()};
+    dialog.onclose=()=>{control.abort();dialog.remove()};
+    submit.disabled=true;
+    cancel.textContent='停止等待';
+    try{
+      await stagePromo(project,value,control.signal,message=>status.textContent=message);
+      if(!dialog.open)return;
+      dialog.close();
+      render();
+      window.scrollTo({top:0});
+      showToast(completed?'活动已更新，三个镜头已保留':'已更新口播和发布文案');
+    }catch(error){
+      if(!dialog.open)return;
+      status.textContent='更新失败，原版已保留。'+error.message;
+      cancel.textContent=completed?'返回原片':'返回分镜';
+      cancel.onclick=()=>{dialog.close();goToStep(completed?4:2)};
+      submit.textContent='重试';
+      submit.disabled=false;
+    }
+  };
+}
+async function stagePromo(project,value,signal,progress){
+  const revision=project.briefRevision,original=project.creative;
+  const current=()=>{
+    if(signal.aborted||project!==state||revision!==project.briefRevision||original!==project.creative||project.pendingPromo?.trim()!==value)
+      throw Error('资料已变化，请重新确认');
+  };
+  current();
+  progress('正在更新口播…');
+  const params={...creativeParams(project),storePromo:value||undefined};
+  const {voiceover,voiceoverActs}=await demoData('/voiceover',{...params,creativeTitle:original.title,summary:original.summary,
+    clips:original.clips.map(({sceneDesc})=>({sceneDesc}))},signal);
+  current();
+  if(!voiceover?.trim()||voiceoverActs?.length!==3)throw Error('口播不完整，请重试');
+  progress('正在更新发布文案…');
+  const copy=await demoData('/publish-copy',{productName:project.productName,sellingPoints:params.sellingPoints,
+    rhythmId:project.rhythmId,voiceover,storePromo:params.storePromo},signal);
+  current();
+  const text={title:'',body:copy.body,tags:copy.tags.join(' ')};
+  const creative={...original,voiceover,voiceoverActs,socialCopy:{xhs:{...text},douyin:{...text}}};
+  let voiceTrack=null,composition=null;
+  if(project.composition){
+    progress('正在更新配音和字幕…');
+    voiceTrack=await playback.updateVoiceover(voiceover,signal,{...project,creative});
+    current();
+    progress('正在用原镜头合成新版…');
+    composition=await playback.compose(project.clips,voiceTrack,project.player.bgm,undefined,signal,project);
+    current();
+    if(!composition?.videoUrl||!composition.previewUrl)throw Error('未收到新版视频');
+    const response=await fetch(composition.previewUrl,{headers:{Range:'bytes=0-0'},signal});
+    if(!response.ok)throw Error('新版暂时无法预览');
+    current();
+  }
+  Object.assign(project,{creative,voiceTrack,composition,voiceoverDraft:voiceover,storePromo:value,pendingPromo:null,
+    publishCopy:copy,publishEdited:false,publishCopied:false,publishMessage:'',socialEdits:{},voiceMessage:'',mediaError:'',
+    step:composition?4:2,briefRevision:revision+1,appliedRevision:project.composeRevision});
+  project.player.currentTime=0;
+  project.publishKey=publishCopyKey(project);
+  project.publishSourceBrief=publishBriefKey(project);
+  creativeHistory.delete(project);
+  saveCurrentDraftSilently(project);
+}
+async function showVersions(){
+  const project=state;
+  if(hasPendingMedia(project)||project.isGeneratingCreative)return showToast('请等待本次修改完成');
+  activeVideo?.pause();
+  let versions;
+  try{versions=await DraftStore.versions(project.draftId)}catch{return showToast('无法读取历史版本，请检查浏览器存储权限')}
+  if(state!==project)return;
+  if(!versions?.length)return showToast('成片后会在此保留最近 5 个版本');
+  const dialog=recoveryDialog('历史版本',`
+    <p>本浏览器保留最近 5 版记录。演示版保存编辑记录，播放和下载沿用预录样片。</p>
+    <select aria-label="选择成片版本">${versions.map((v,i)=>`<option value="${i}">${new Date(v.savedAt).toLocaleString('zh-CN')} · ${escapeHtml(v.storePromo||v.productName)}</option>`).join('')}</select>
+    <video controls playsinline preload="metadata"></video>
+    <p role="status"></p>
+    <footer><a download>下载此版</a><button type="button" class="primary">恢复此版</button></footer>`);
+  const select=dialog.querySelector('select'),video=dialog.querySelector('video'),download=dialog.querySelector('a'),restore=dialog.querySelector('footer button');
+  const status=dialog.querySelector('[role=status]');
+  dialog.onclose=()=>{video.pause();dialog.remove()};
+  select.onchange=()=>{
+    const v=versions[select.selectedIndex];
+    const url=v.composition.videoUrl;
+    if(!isDemoMovie(url))return dialog.close();
+    status.textContent=v.productName+' · '+v.player.bgm+' · '+v.creative.voiceover;
+    video.src=url;
+    download.href=url;
+    restore.disabled=false;
+  };
+  video.onerror=()=>{status.textContent='无法预览，请尝试下载或切换版本。'};
+  restore.onclick=async()=>{
+    if(state!==project||!confirm('用此版本替换当前草稿？尚未成片的改动会丢失。'))return;
+    restore.disabled=true;
+    select.disabled=true;
+    await openRecentProject(project.draftId,versions[select.selectedIndex]);
+    dialog.close();
+  };
+  select.onchange();
 }

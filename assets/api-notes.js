@@ -46,7 +46,7 @@
     1:[
       ['.step1-sample-section','选择拍法','正式版沿用风格、节奏、音色和配乐，不带入样片商品。','','模板配置',.04,.18],
       ['#step1-product-input','商品名称','正式版按完整品名匹配目录，不自动选图。','','前端'],
-      ['#selling-tag-group','场景与卖点','识图后给出建议，正式版由店员手选，也可不选。','/api/images/quality',seed],
+      ['#selling-tag-group','场景与卖点','商品卖点和饮用场景分开选。完整品名可匹配本地建议，正式版还会按图片推荐。只有勾选项会提交，两组都可留空。','/api/images/quality',seed],
       ['#product-image-section','商品实拍图','上传后用长边 384px 的副本质检，2 秒没结果先放行。','/api/images/quality',seed,.06,.18],
       ['#image-polish-controls button','AI 润色','可对比润色前后效果，也可恢复原图。','/api/polish-image',dream],
       ['.preset-row','预置示例图','正式版手动选用，开拍前再次确认。','','前端'],
