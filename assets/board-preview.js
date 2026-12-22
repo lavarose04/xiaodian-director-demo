@@ -3,11 +3,16 @@ function boardScene(project,index,part,direction=''){
   const shot=project.creative.clips[index];
   const anchor=project.creative.product_visual_anchor||shot.product_visual_anchor||'以原照片中的杯型、颜色、配料为准';
   const moment={
-    start:'只呈现动作开始前一刻，近景从杯口上方观察，保留初始状态。',
-    main:'捕捉动作最有表现力的中间瞬间。',
-    end:'呈现动作完成时的状态，稍微拉远，体现变化后的液面和杯身。'
+    start:'只呈现动作开始前一刻，遵循本幕指定机位与景别。',
+    main:'作为视频首帧，选择能看清主体、动作刚开始且可以继续运动的瞬间。',
+    end:'呈现动作完成时的状态，延续本幕的景别与光线，体现动作后的细节。'
   }[part];
-  return [moment,'同一间日光充足的校园小店，浅木色吧台，柔和自然侧光，画面通透。',
+  const style={
+    'pain-point':['午间校园，双人场景，中近景。','低角度饮品微距，突出杯中真实层次。','同一对好友各持一杯，准备碰杯。'],
+    'visual-impact':['明亮暖调小店，广角低机位贴近饮品。','暖阳逆光，广角商业微距，保持同一杯。','临窗人物近景，一位顾客手持一杯。'],
+    'vibe-visit':['暖阳散景，手持一杯的局部近景。','只拍饮品极近局部，无手无人，不出现整杯和桌面。','单人手持唯一一杯，人物近中景，背景高度虚化。']
+  }[project.rhythmId]?.[index];
+  return [moment,style||'自然侧光，画面通透。',
     '商品外观：'+anchor.slice(0,150),'镜头：'+(shot.summary||shot.sceneDesc||"").slice(0,240),
     direction?'局部调整：'+direction.slice(0,100):''].join(' ').trim();
 }
@@ -25,14 +30,116 @@ function boardRecord(project,i){
   }
   return record.versions?.length?record:null;
 }
+const frameLabels={main:'主体图作首帧',start:'起始图作首帧',pair:'起止图作首尾帧','':'仅采用文字'};
 function boardVideoArgs(project,i){
   const r=boardRecord(project,i),v=r?.versions[r.applied];
   if(!v)return {};
   const args=v.direction?{visualDirection:v.direction}:{};
-  if(i===1 && project.rhythmId==='pain-point' && ['main','start'].includes(r.frame) && validPolishImage(v[r.frame])){
-    Object.assign(args,{imageUrl:v[r.frame],cropCenter:.5,useSampleImage:false});
+  if(r.frame){
+    const src=r.frame==='pair'?v.start:v[r.frame];
+    if(!validPolishImage(src)||(r.frame==='pair'&&!validPolishImage(v.end)))
+      throw Error('镜头 '+(i+1)+' 的预演图不可用，请重新选择拍摄用图');
+    Object.assign(args,{imageUrl:src,cropCenter:.5,useSampleImage:false,boardFrame:r.frame});
+    if(r.frame==='pair')args.boardEndUrl=v.end;
   }
   return args;
+}
+function boardLocked(project,i){
+  return Boolean(project.clips[i]||project.clipJobIds[i]||project.clipBatchSubmission||project.isGeneratingVideo);
+}
+function boardChoices(project,i){
+  const r=boardRecord(project,i);
+  const usesPhoto=project.productImageUrl&&(project.rhythmId==='visual-impact'||getRhythm(project.rhythmId).productShotIndex===i);
+  const source=usesPhoto?(project.selectedPresetId?'示例图':'商品图')+(project.rhythmId==='pain-point'?'作首帧':'作参考'):'纯文字';
+  const original={label:'原拍法 · '+source,images:usesPhoto?[project.productImageUrl]:[],version:null,frame:null};
+  if(boardLocked(project,i))return [{label:project.clips[i]?'复用已拍镜头':'沿用已提交任务',images:[],locked:true}];
+  if(!r)return [original];
+  const options=[];
+  const add=(version,frame,images)=>{
+    if(images.every(validPolishImage))options.push({
+      version,frame,images,label:'版本 '+(version+1)+' · '+frameLabels[frame],direction:r.versions[version].direction
+    });
+  };
+  const order=[r.pick,...r.versions.map((_,n)=>n).filter(n=>n!==r.pick)];
+  for(const n of order){
+    const v=r.versions[n];
+    if(i===1){
+      add(n,'pair',[v.start,v.end]);
+      add(n,'start',[v.start]);
+    }
+    add(n,'main',[v.main]);
+    if(v.direction)add(n,'',original.images);
+  }
+  options.push(original);
+  const selected=options.findIndex(o=>o.version===r.applied&&o.frame===r.frame);
+  if(selected>0)options.unshift(...options.splice(selected,1));
+  return options;
+}
+function boardPlanLabel(project,source){
+  const count=project.creative.clips.filter((_,i)=>boardChoices(project,i)[0].frame).length;
+  return count?'预演图待确认 · '+count+' 镜':source;
+}
+function confirmBoardPlan(start){
+  const project=state,creative=project.creative,revision=project.briefRevision;
+  const plans=creative.clips.map((_,i)=>boardChoices(project,i));
+  if(!plans.some(options=>options.length>1))return false;
+  const dialog=boardDialog(`<h2>确认三幕用图</h2>
+    <p>${boardDemo?'演示版仅展示选图流程，播放和下载仍为预录样片。':'视频从选中的首帧开始。请核对杯型、配料和人物，后续动作由模型生成。'}</p>
+    <div class="board-choices"></div>
+    <p class="board-check-note"></p>
+    <footer><button type="button">返回检查</button><button type="button" class="board-primary">${boardDemo?'确认演示':'确认开拍'}</button></footer>`);
+  dialog.classList.add('board-check');
+  dialog.setAttribute('aria-label','确认三幕用图');
+  const chosen=plans.map(options=>options[0]);
+  const updateNote=()=>{
+    const notes=[];
+    if(chosen[1].frame==='pair')notes.push('第二幕使用起始图和结束图，主体图仅供对照。');
+    if(project.selectedPresetId)notes.push('当前商品使用示例图，可能与实物不同。');
+    dialog.querySelector('.board-check-note').textContent=notes.join(' ');
+  };
+  plans.forEach((options,i)=>{
+    const row=document.createElement('section');
+    row.innerHTML=`<div class="board-check-images"></div><div><strong>镜头 ${i+1}</strong>
+      <select aria-label="镜头 ${i+1} 拍摄用图" ${options.length===1?'disabled':''}></select><small></small></div>`;
+    const select=row.querySelector('select');
+    for(const option of options)select.add(new Option(option.label));
+    select.onchange=()=>{
+      const choice=chosen[i]=options[select.selectedIndex];
+      const images=row.firstElementChild;
+      images.replaceChildren();
+      for(const [n,url] of choice.images.entries()){
+        const button=document.createElement('button'),image=new Image();
+        image.src=url;
+        image.alt='镜头 '+(i+1)+(n?' 尾帧':choice.frame?' 首帧':' 商品图');
+        button.append(image);
+        button.onclick=()=>zoomBoard(button);
+        images.append(button);
+      }
+      if(!choice.images.length)images.textContent=choice.locked?'已锁定':'文字';
+      row.querySelector('small').textContent=[choice.frame===''?options.find(o=>o.version===null).label:'',choice.direction].filter(Boolean).join(' · ');
+      updateNote();
+    };
+    dialog.querySelector('.board-choices').append(row);
+    select.onchange();
+  });
+  dialog.querySelector('footer button').onclick=()=>dialog.close();
+  dialog.querySelector('.board-primary').onclick=()=>{
+    dialog.close();
+    if(state!==project||project.creative!==creative||project.step!==2||revision!==project.briefRevision||
+       project.isGeneratingVideo||project.clipBatchSubmission||boardsBusy()||imageQualityProblem(project))
+      return showToast('分镜状态已变化，请重新核对用图');
+    chosen.forEach(({version,frame,locked},i)=>{
+      const r=boardRecord(project,i);
+      if(!r||locked)return;
+      if(version!=null)r.pick=version;
+      r.applied=version;
+      r.frame=frame;
+    });
+    project.clipBatchId=null;
+    saveCurrentDraftSilently(project);
+    start();
+  };
+  return true;
 }
 function boardsBusy(){
   return state.creative.clips.some(s=>boardTasks.get(s)?.busy);
@@ -46,7 +153,7 @@ function boardTools(){
     <button aria-pressed="${!!mine}" onclick="switchBoards(true)">我的商品预演</button></div>
     ${!state.productImageUrl?'<button onclick="goToStep(1)">先添加商品图</button>':count||busy?
       `<button class="board-primary" onclick="generateBoards()" ${busy?'disabled':''}>${busy?'正在生成…':label+' · '+count+' 张'}</button>`:''}
-    <p role="status">${boardDemo?'互动演示 · 美式使用实测图，其他商品使用样片。调整仅演示操作，不计费。':'按张计费，可跳过。效果图仅供预览，确认采用后才会改变拍摄要求。'}
+    <p role="status">${boardDemo?'互动演示 · 美式使用实测图，其他商品使用样片。调整仅演示操作，不计费。':'按张计费，可跳过。开拍前逐幕确认首帧，第二幕可用起止图控制首尾。'}
     ${mine?'点图可放大核对杯型和配料。':'样片只展示镜头运动，商品可能不同。'}</p></div>`;
 }
 function switchBoards(mine){
@@ -57,6 +164,8 @@ function refreshBoard(){
   const tools=document.getElementById('board-tools');
   if(!tools)return;
   tools.innerHTML=boardTools();
+  const summary=document.getElementById('shooting-summary');
+  if(summary)summary.textContent=shootingSummary();
   state.creative.clips.forEach((_,i)=>{
     const panel=document.getElementById('board-panel-'+i);
     if(panel)panel.innerHTML=boardPanel(i);
@@ -67,14 +176,14 @@ function boardPanel(i){
   const ref=boardDemo?demoBoard(i):boardReference(i,true);
   const frames=parts=>`<div class="story-frames board-strip">${parts.map(([src,name])=>!src?`<span class="board-slot">${name}<br>${task?.busy?"生成中":"待补图"}</span>`:`<button type="button" onclick="zoomBoard(this)"><img alt="镜头 ${i+1} · ${name}" src="${escapeHtml(src)}"><small>${name}</small></button>`).join('')}</div>`;
   const button=(action,title)=>`<button type="button" onclick="${action}" ${task?.busy?'disabled':''}>${title}</button>`;
-  const applied=r?.applied!=null?`<span class="board-applied">拍摄已采用版本 ${r.applied+1} · ${r.frame?boardNames[r.frame]+'图作首帧':'文字要求'}</span>`:'';
+  const applied=r?.applied!=null?`<span class="board-applied">拍摄已采用版本 ${r.applied+1} · ${frameLabels[r.frame]||'文字要求'}</span>`:'';
   if(!c.showBoards)return frames(ref.images.map((src,k)=>[src,ref.images.length===3?['样片 · 起始','中段','结束'][k]:'样片']))+
     `<div class="ai-board-actions">${v?button('switchBoards(true)','查看商品预演'):state.productImageUrl?button('generateBoard('+i+')','预演这幕 · 1 张'):''}${applied}</div>`;
   const parts=i===1?['start','main','end']:['main'];
   const missing=['start','end'].filter(p=>!v?.[p]);
   const panel=v?frames(parts.map(p=>[v[p],(v[p]?(boardDemo?'示例':'AI')+' · ':'')+boardNames[p]])):
     `<div class="board-empty">${state.productImageUrl?`<img src="${escapeHtml(state.productImageUrl)}" alt="">商品原图 · 待预演`:'请先添加商品图'}</div>`;
-  const first=state.rhythmId==='pain-point'&&i===1;
+  const first=v&&!boardLocked(state,i);
   const selected=v&&r.applied===r.pick;
   return panel+`<div class="ai-board-actions" aria-live="polite">
     ${task?.busy?'<span>正在生成…</span>':task?.error?'<span class="board-error">'+escapeHtml(task.error)+'</span>':''}
@@ -83,7 +192,7 @@ function boardPanel(i){
     ${v?button('editBoard('+i+')','调整画面'):''}
     ${r?.versions.length>1?`<select aria-label="选择预演版本" onchange="pickBoard(${i},Number(this.value))" ${task?.busy?'disabled':''}>${r.versions.map((_,n)=>`<option value="${n}" ${r.pick===n?'selected':''}>版本 ${n+1}</option>`).join('')}</select>`:''}
     ${v?.direction?`<span>${escapeHtml(v.direction)}</span>`+(!selected||r.frame?button('applyBoard('+i+')','拍摄采用文字要求'):''):''}
-    ${first&&v?['start','main'].filter(p=>v[p]&&(!selected||r.frame!==p)).map(p=>button("applyBoard(1,'"+p+"')",'用'+boardNames[p]+'图作首帧')).join(''):''}
+    ${first?['pair','start','main'].filter(p=>(p==='pair'?v.start&&v.end:v[p])&&(!selected||r.frame!==p)).map(p=>button("applyBoard("+i+",'"+p+"')",'用'+frameLabels[p])).join(''):''}
     ${applied}${applied?button('applyBoard('+i+',null)','撤销采用'):''}
   </div>`;
 }
@@ -132,7 +241,7 @@ function applyBoard(i,frame=''){
   const r=boardRecord(state,i);
   if(state.clips[i]||state.clipJobIds[i]||state.clipBatchSubmission||state.isGeneratingVideo)
     return showToast('此镜头已经开拍，预演不会更改已有任务。');
-  if(frame && !confirm('确认杯型、配料与实物一致？这张图会替代原商品图作为第二幕首帧，同时采用这版画面要求。'))return;
+  if(frame && !confirm('镜头 '+(i+1)+' 将'+frameLabels[frame]+'，并采用这版画面要求。已核对商品外观和配料？'))return;
   r.applied=frame===null?null:r.pick;
   r.frame=frame;
   state.clipBatchId=null;
@@ -158,7 +267,7 @@ async function generateBoard(i,extra=false,direction=''){
   const valid=()=>project.creative===c&&c.clips[i]===shot&&directorSummary(shot)===scene&&!project.deleted;
   await Promise.all(parts.map(async part=>{
     try{
-      const payload={productName:project.productName,imageUrl:project.productImageUrl,index:i,scene:boardScene(project,i,part,version.direction)};
+      const payload={productName:project.productName,imageUrl:project.productImageUrl,rhythmId:project.rhythmId,index:i,scene:boardScene(project,i,part,version.direction)};
       const result=await requestBoard(payload,part);
       if(result.is_mock!==boardDemo)throw new Error('没有收到有效效果图');
       const url=result.image_url;

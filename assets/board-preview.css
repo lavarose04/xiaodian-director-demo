@@ -27,3 +27,16 @@
 .board-slot{display:grid;place-content:center;flex:1;text-align:center;color:#536880;border-radius:12px;background:#f4f7fc;outline:1px dashed #c6d6eb;outline-offset:-1px;font-size:12px;line-height:1.85}
 .board-strip button:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
 #board-tools{scroll-margin-top:88px}
+.board-dialog.board-check{width:min(94vw,500px);max-height:92dvh;overflow:auto}
+.board-check h2{font-size:19px;font-weight:700}
+.board-check p{margin:9px 0 14px}
+.board-check p:empty{display:none}
+.board-check section{display:grid;grid-template-columns:clamp(90px,25vw,128px) minmax(0,1fr);align-items:center;gap:14px;padding:12px 0;border-top:1px solid #e2e8f0}
+.board-check select{display:block;width:100%;color:#1d4ed8;font-size:13px;font-weight:600;padding:9px 6px;border-radius:9px;background:#eff6ff;margin-top:6px}
+.board-check select:disabled{color:#526580;background:#f4f7fc;opacity:1}
+.board-check small{display:block;color:#526580;overflow-wrap:anywhere;margin-top:4px}
+.board-check-images{height:96px;display:flex;align-items:center;justify-content:center;gap:4px;color:#64748b;font-size:12px;background:#f4f7fc;border-radius:10px}
+.board-check-images button{min-width:0;cursor:zoom-in}
+.board-check-images img{width:auto;height:96px;object-fit:contain;margin:0;border-radius:7px}
+.board-check footer{padding-top:12px;border-top:1px solid #e2e8f0}
+@media(max-width:400px){.board-dialog.board-check{padding:15px}.board-check section{gap:9px}.board-check select{font-size:12px}}

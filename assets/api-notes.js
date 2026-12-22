@@ -56,11 +56,11 @@
       ['.creative-overview-copy h2','创意标题与思路','首次生成时，模型结合商品资料、镜头提示词和营销写作规则，一次写出三幕画面、口播和宣发初稿。','/api/creative',seed],
       ['[onclick="switchCreativeDirection()"]','换个创意方向','重新生成一整套分镜。','/api/creative',seed],
       ['[onclick^="switchRhythmInStep2"]','切换镜头节奏','切换拍法会同时改变每幕时长、镜头动作和口播说服顾客的方式。','','模板配置'],
-      ['#board-tools','商品预演','三幕各生成 1 张，第二幕可补起止 2 张。默认只预览，痛点种草第二幕可确认用作首帧。','/api/images/storyboard',dream],
+      ['#board-tools','商品预演','三幕各生成 1 张，第二幕可补起止 2 张。每幕可确认用作视频首帧，第二幕可同时指定尾帧。','/api/images/storyboard',dream],
       ['.director-summary-row','画面描述','只改这一幕的动作和细节。后端按模板补齐焦段、运镜和光线。已拍镜头需重拍才生效。','/api/shots/refine',seed],
       ['.story-line','每幕台词','首次生成按规则写台词，讲想喝的理由，避免复述镜头动作。生成后校验字数、短句和商品全名是否恰好出现一次。','/api/creative',seed],
       ['[onclick="regenerateVoiceoverOnly()"]','重新生成口播','重写时额外提供一篇三幕范文。模型模仿语气和结构，保留当前商品事实和已确认的画面。','/api/voiceover',seed],
-      ['[onclick="startGeneration()"]','开始生成视频','提交三幕任务，复用已经完成的素材。','/api/clips/batch',video]
+      ['[onclick="startGeneration()"]','开始生成视频','正式版将确认的预演图逐幕作为首帧或首尾帧提交。未选用预演图的镜头沿用原拍法。演示版只播放样片。','/api/clips/batch',video]
     ],
     3:[
       ['#gen-headline','生成进度','按任务号查询排队、生成和合成进度。打开标注期间暂停演示。','/api/jobs/{id}','轮询'],

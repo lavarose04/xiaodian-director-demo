@@ -2453,7 +2453,7 @@ function enterPreview(){
             </div>
           </div>
 
-          <p class="mt-6 text-sm text-slate-600">${shootingSummary()}</p>
+          <p id="shooting-summary" class="mt-6 text-sm text-slate-600">${shootingSummary()}</p>
           <div class="mt-6 flex items-center justify-between gap-3">
             <button type="button" onclick="goToStep(1)" class="min-h-[42px] px-4 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-sm font-semibold text-slate-700 active:scale-[0.97] transition">← 返回修改</button>
             <button type="button" onclick="startGeneration()" ${state.isGeneratingCreative||state.voiceRefreshing?'disabled':''} class="min-h-[44px] px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-[14.5px] font-semibold shadow-[0_6px_18px_rgba(37,99,235,0.24)] active:scale-[0.97] transition">演示生成流程 →</button>
@@ -3737,21 +3737,12 @@ function enterPreview(){
       const reuse=state.clips.filter(Boolean).length;
       const waiting=state.clipJobIds.filter((id,i)=>id&&!state.clips[i]).length;
       const source=!state.productImageUrl?'仅用文字':state.selectedPresetId?'示例商品图':state.imagePolish?.status==='ready'&&!state.imagePolish.isMock?'AI 润色图':state.imageSource==='upload'?'上传实拍图':'原片参考图';
-      return `本次拍摄 · ${boardVideoArgs(state,1).imageUrl?'第二幕用已确认的 AI 首帧':source} · 新拍 ${3-reuse-waiting} 镜 · 复用 ${reuse} 镜${waiting?' · 查询已有任务 '+waiting+' 镜':''}`;
+      return `本次拍摄 · ${boardPlanLabel(state,source)} · 新拍 ${3-reuse-waiting} 镜 · 复用 ${reuse} 镜${waiting?' · 查询已有任务 '+waiting+' 镜':''}`;
     }
     function startGeneration(){
       if(boardsBusy())return showToast('正在生成效果图，完成后即可开拍');
       const start=()=>{creativeHistory.delete(state);return startVideoGeneration()};
-      const selectedFrame=boardVideoArgs(state,1).imageUrl;
-      if(selectedFrame&&!state.clips[1]){
-        const check=recoveryDialog('确认第二幕首帧',`
-          <img class="mx-auto w-32 rounded-xl" alt="已选 AI 首帧" src="${escapeHtml(selectedFrame)}">
-          <p>第二幕将从这张 AI 图开始，请核对商品外观和配料。</p>
-          <footer><button>返回检查</button><button class="primary">确认开拍</button></footer>`);
-        check.querySelector('footer button').onclick=()=>check.close();
-        check.querySelector('.primary').onclick=()=>{check.close();start()};
-        return;
-      }
+      if(confirmBoardPlan(start))return;
       if(!state.selectedPresetId || state.clips.every(Boolean))return start();
       const dialog=recoveryDialog('确认本次商品图',`
         <img class="mx-auto w-32 rounded-xl" alt="将使用的示例图" src="${escapeHtml(state.productImageUrl)}">
