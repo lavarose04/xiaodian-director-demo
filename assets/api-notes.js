@@ -2,6 +2,40 @@
 (()=>{
   const $=s=>document.querySelector(s);
   const seed='Seed 2.1 Lite',dream='Seedream 5.5',video='Seedance 2.5 Flash';
+  // Examples mirror MARKETING_NARRATION_PRESETS in prompts.py, not the user's script.
+  const scripts={
+    'pain-point':{
+      structure:'痛点共鸣 → 反差解法 → 朋友安利',
+      camera:'85mm 微距从低处缓慢上移，绕杯轻转，拍出冰块起伏和饮品分层。',
+      rule:'先问一个困扰，再用真实卖点回应。怕甜腻就讲清爽的口感，别突然聊提神。',
+      lines:["想喝甜的又怕太腻？", "千目抹茶微苦衬着奶香，清甜不糊嘴，饭后来杯。", "听我的，下课点这杯就对了。"]
+    },
+    'visual-impact':{
+      structure:'情绪钩子 → 口感短句 → 干脆邀约',
+      camera:'28mm 广角近摄，8 秒一镜到底。贴近杯口，沿杯壁水珠俯冲，再仰拍拉起，带出吸管轻搅。',
+      rule:'开场先抓住注意力，接着用短句说口感。画面拍焦糖碎落下，口播讲「焦糖脆，奶油滑」。',
+      lines:["这杯料，也太足了吧！", "焦糖脆，奶油滑，珍珠超有嚼劲，搅匀一口封神。", "就喝珍珠奶茶，下课直接冲！"]
+    },
+    'vibe-visit':{
+      structure:'放松心情 → 品尝风味 → 日常邀约',
+      camera:'85mm 微距缓缓推近，画面只留饮品细节和流动的光影，不拍手和店内陈设。',
+      rule:'从午后的心情说起，慢慢讲风味。结尾给自己留一点休息时间，不催着下单。',
+      lines:["午后慢下来歇会儿，先把忙碌放一边。", "玫瑰香融进奶咖，清甜不腻。", "带杯玫瑰拿铁，给自己放个小假吧。"]
+    }
+  };
+  function promptNote(title){
+    const rhythm=getRhythm(state.rhythmId), script=scripts[rhythm.id];
+    if(!script)return '';
+    const label=rhythm.name+' · ';
+    switch(title){
+      case '切换镜头节奏':return label+rhythm.durations.join(' / ')+' 秒\n'+script.structure;
+      case '画面描述':return label+'第二幕运镜示例\n'+script.camera;
+      case '每幕台词':return label+'写作规则\n'+script.rule;
+      case '重新生成口播':
+      case '重写口播':return label+'预置范文\n'+script.lines.map((line,i)=>'①②③'[i]+' '+line).join('\n');
+      default:return '';
+    }
+  }
   // Element, title, explanation, endpoint, technology, horizontal/vertical anchor.
   const pages={
     0:[
@@ -19,13 +53,13 @@
       ['#generate-creative-button','进入分镜','一次生成创意思路、三幕画面、口播和宣发初稿。','/api/creative',seed]
     ],
     2:[
-      ['.creative-overview-copy h2','创意标题与思路','和三幕画面、口播、宣发初稿一起生成。','/api/creative',seed],
+      ['.creative-overview-copy h2','创意标题与思路','首次生成时，模型结合商品资料、镜头提示词和营销写作规则，一次写出三幕画面、口播和宣发初稿。','/api/creative',seed],
       ['[onclick="switchCreativeDirection()"]','换个创意方向','重新生成一整套分镜。','/api/creative',seed],
-      ['[onclick^="switchRhythmInStep2"]','切换镜头节奏','三种拍法的分镜时长分别为 3/8/4、4/6/5、5/4/6 秒。','','模板配置'],
+      ['[onclick^="switchRhythmInStep2"]','切换镜头节奏','切换拍法会同时改变每幕时长、镜头动作和口播说服顾客的方式。','','模板配置'],
       ['#board-tools','商品预演','三幕各生成 1 张，第二幕可补起止 2 张。默认只预览，痛点种草第二幕可确认用作首帧。','/api/images/storyboard',dream],
-      ['.director-summary-row','画面描述','只重写编辑的这一幕，已有画面需重拍后生效。','/api/shots/refine',seed],
-      ['.story-line','每幕台词','生成后用 Pydantic 校验字数、短句和商品全名出现次数。','/api/creative',seed],
-      ['[onclick="regenerateVoiceoverOnly()"]','重新生成口播','依据已有分镜重写整片口播。','/api/voiceover',seed],
+      ['.director-summary-row','画面描述','只改这一幕的动作和细节。后端按模板补齐焦段、运镜和光线。已拍镜头需重拍才生效。','/api/shots/refine',seed],
+      ['.story-line','每幕台词','首次生成按规则写台词，讲想喝的理由，避免复述镜头动作。生成后校验字数、短句和商品全名是否恰好出现一次。','/api/creative',seed],
+      ['[onclick="regenerateVoiceoverOnly()"]','重新生成口播','重写时额外提供一篇三幕范文。模型模仿语气和结构，保留当前商品事实和已确认的画面。','/api/voiceover',seed],
       ['[onclick="startGeneration()"]','开始生成视频','提交三幕任务，复用已经完成的素材。','/api/clips/batch',video]
     ],
     3:[
@@ -41,7 +75,7 @@
       ['[data-tweak-button]','重拍这镜','只重拍当前镜头，另两镜复用。','/api/clips/regenerate',video],
       ['[onclick="openExportModal()"]','导出视频','正式版会提示描述已改、尚未重拍的镜头。','','前端'],
       ['.voice-presets','换音色','重新配音再合成，三幕画面不变。','/api/tts','Edge TTS'],
-      ['[data-voice-regenerate]','重写口播','按已有分镜改写台词。手动编辑时不调用此接口。','/api/voiceover',seed],
+      ['[data-voice-regenerate]','重写口播','AI 重写会参考当前模板的范文，保留分镜和商品事实。手动改台词不调用此接口。','/api/voiceover',seed],
       ['.bgm-card,.bgm-pill','换配乐','复用配音和画面，只重新混音合成。','/api/compose','FFmpeg'],
       ['#publish-copy-card','通用发布文案','结合商品信息和口播生成通用发布文案。','/api/publish-copy',seed,.05,.16]
     ],
@@ -57,7 +91,7 @@
   const shade=document.createElement('div');
   shade.id='api-shade';
   shade.hidden=true;
-  shade.innerHTML='<div id="api-pins"></div><aside id="api-info" aria-live="polite"><div class="api-copy"><header><strong></strong><small></small></header><p></p><footer><code></code><b></b></footer></div></aside>';
+  shade.innerHTML='<div id="api-pins"></div><aside id="api-info" aria-live="polite"><div class="api-copy"><header><strong></strong><small></small></header><p></p><div class="api-example"></div><footer><code></code><b></b></footer></div></aside>';
   const nav=document.createElement('div');
   nav.id='api-nav';
   nav.hidden=true;
@@ -135,6 +169,7 @@
     info.querySelector('strong').textContent=(current+1)+' · '+title;
     info.querySelector('small').textContent='正式版逻辑';
     info.querySelector('p').textContent=desc;
+    copy.querySelector('.api-example').textContent=promptNote(title);
     info.querySelector('code').textContent=api;
     info.querySelector('b').textContent=model;
     nav.querySelector('output').textContent=(current+1)+' / '+items.length;

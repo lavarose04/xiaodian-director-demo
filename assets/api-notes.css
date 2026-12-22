@@ -44,3 +44,7 @@ body:has(.is-open:is(.drawer-backdrop,#settings-modal,#preset-preview-modal)) #a
   #api-nav button{transition:transform 250ms cubic-bezier(.2,1.7,.45,1),background-color 150ms;border-radius:50%}
   #api-nav button:active{transform:scale(.84);background:#dbeafe;transition-duration:75ms}
 }
+
+#api-info .api-example{margin:0 0 12px;background:#f1f6ff;color:#304766;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.7;white-space:pre-line}
+#api-info .api-example:empty{display:none}
+#api-info .api-example::first-line{color:#1d4ed8;font-weight:650;line-height:2}
