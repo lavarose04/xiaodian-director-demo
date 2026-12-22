@@ -168,9 +168,14 @@ function bindSamplePreviews(){
       if(!['pass','warn'].includes(quality.status)||quality.fallback)return;
       let changed=false;
       if(!project.nameEdited&&quality.suggested_name){project.productName=quality.suggested_name;changed=true;const input=state===project?document.getElementById('step1-product-input'):null;if(input){input.value=project.productName;pulseAutofill(input)}}
-      const tags=[...new Set((quality.suggested_tags||[]).filter(tag=>typeof tag==='string'&&tag.trim()).map(tag=>tag.trim().slice(0,24)))].slice(0,2);
-      if(!project.tagsEdited&&tags.length===2){project.suggestedTags=tags;changed=true;if(state===project&&project.step===1)syncSellingTags()}
+      const tags=normalizeImageTags(quality.suggested_tags).slice(0,2);
+      if(!project.tagsEdited&&tags.length){project.suggestedTags=tags;changed=true;if(state===project&&project.step===1)syncSellingTags()}
       if(changed){project.imageAutofillApplied=true;if(state===project){const hint=document.getElementById('image-autofill-hint');if(hint)hint.hidden=false;const tags=document.getElementById('selling-tag-group');if(tags)pulseAutofill(tags)}}
+    }
+    function normalizeImageTags(tags){
+      if(!Array.isArray(tags))return [];
+      const clean=tags.filter(tag=>typeof tag==='string'&&tag.trim()).map(tag=>tag.trim().slice(0,24));
+      return [...new Set(clean.map(tag=>tag==='冰爽清爽'?'冰爽清凉':tag))];
     }
     function pulseAutofill(node){node=node.closest?.('.autofill-field')||node;node.classList.add('is-autofilled');setTimeout(()=>node.classList.remove('is-autofilled'),900)}
 
@@ -873,7 +878,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.draftId = id.startsWith('draft-') ? id : project.draftId;
         project.productName = saved.productName;
         project.pendingPromo=saved.pendingPromo;
-        project.suggestedTags=saved.suggestedTags||[];
+        project.suggestedTags=normalizeImageTags(saved.suggestedTags);
         Object.assign(project,{nameEdited:saved.nameEdited??Boolean(saved.productName),tagsEdited:saved.tagsEdited??Boolean(saved.tags?.length),imageAutofillApplied:Boolean(saved.imageAutofillApplied),storePromo:saved.storePromo||'',publishCopy:saved.publishCopy||null,publishKey:saved.publishKey||null,publishSourceBrief:saved.publishSourceBrief||null,publishEdited:Boolean(saved.publishEdited)});
         project.rhythmId=getRhythm(saved.rhythmId).id;project.voiceStyle=saved.voiceStyle||'xiaoxiao';project.socialEdits=saved.socialEdits||{};project.draftStarted=true;
         project.productImageUrl = PRODUCTS.some(product => product.imageUrl === saved.productImageUrl) ||
@@ -884,6 +889,9 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.imageCropCenter = !previousPreset && Number.isFinite(saved.imageCropCenter) ? Math.max(0,Math.min(1,saved.imageCropCenter)) : .5;
         project.imageCropSource = project.productImageUrl;
         project.tags = saved.tags.filter(tag => typeof tag === 'string');
+        if(saved.suggestedTags?.includes('冰爽清爽')&&!saved.customTags?.includes('冰爽清爽')){
+          project.tags=[...new Set(project.tags.map(tag=>tag==='冰爽清爽'?'冰爽清凉':tag))];
+        }
         project.customTags = (saved.customTags || project.tags.filter(tag => !ALL_TAGS.includes(tag))).filter(tag => typeof tag === 'string' && tag.length <= 24);
         project.isSmartInferred = Boolean(saved.isSmartInferred);
         project.creative = migrateCreative(saved.creative);
