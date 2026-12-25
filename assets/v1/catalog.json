@@ -1,0 +1,36 @@
+[
+  {
+    "rhythmId": "visual-impact",
+    "productId": "pearl-milk-tea",
+    "subtitle": "新品上新 · 抓眼球",
+    "videoUrl": "static/samples/pearl_milk_tea.mp4",
+    "poster": "static/samples/pearl_milk_tea.jpg",
+    "available": true
+  },
+  {
+    "rhythmId": "pain-point",
+    "productId": "coconut-latte",
+    "subtitle": "下午解馋 · 促下单",
+    "videoUrl": "static/samples/coconut_latte.mp4",
+    "poster": "static/samples/coconut_latte.jpg",
+    "available": true
+  },
+  {
+    "rhythmId": "vibe-visit",
+    "productId": "rose-latte",
+    "subtitle": "拍出高级感 · 拉好感",
+    "videoUrl": "static/samples/rose_cinema.mp4",
+    "poster": "static/samples/rose_cinema.jpg",
+    "version": "film3",
+    "available": true
+  },
+  {
+    "rhythmId": "festive",
+    "productId": "toffee-hazelnut",
+    "productName": "太妃糖榛果拿铁",
+    "subtitle": "圣诞限定",
+    "videoUrl": "static/samples/xmas.mp4",
+    "poster": "static/samples/xmas.jpg",
+    "available": true
+  }
+]

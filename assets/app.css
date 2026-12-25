@@ -31,3 +31,9 @@
 .compare-mobile button{padding:5px 12px;border-radius:16px}
 .compare-mobile button[aria-pressed=true]{background:white}
 @media(max-width:760px){#app-shell #demo-note{display:none!important}}
+.demo-note [data-version]{font-variant-numeric:tabular-nums;min-width:44px}
+.demo-note [data-version]:focus-visible{outline:2px solid #1d4ed8;outline-offset:1px}
+.demo-note [data-version]:hover{color:#1d4ed8}
+.compare-mobile [role=group]{display:flex;border-radius:24px;padding:3px;background:#dbe7fa}
+.compare-mobile [data-version]{min-height:38px;color:#435775;border-radius:20px}
+.compare-mobile [aria-pressed=true]{color:#1d4ed8;box-shadow:0 1px 5px #17386f1c}

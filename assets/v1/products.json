@@ -1,0 +1,98 @@
+[
+  {
+    "id": "pearl-milk-tea",
+    "name": "珍珠奶茶",
+    "keywords": [
+      "珍珠奶茶",
+      "黑糖奶茶",
+      "珍珠",
+      "奶茶"
+    ],
+    "tags": [
+      "午后解馋",
+      "焦糖奶香"
+    ],
+    "sceneTitle": "午后甜蜜补给",
+    "description": "琥珀奶茶与黑亮珍珠分层，顶部奶油焦糖碎",
+    "imageUrl": "assets/presets/pearl-milk-tea.jpg"
+  },
+  {
+    "id": "matcha-latte",
+    "name": "千目抹茶",
+    "keywords": [
+      "千目抹茶",
+      "抹茶",
+      "千目"
+    ],
+    "tags": [
+      "清爽解腻",
+      "颜值出片"
+    ],
+    "sceneTitle": "抹茶绿意时刻",
+    "description": "翠绿抹茶与牛奶自然渐变，薄荷叶点缀",
+    "imageUrl": "assets/presets/matcha-latte.jpg"
+  },
+  {
+    "id": "coconut-latte",
+    "name": "生椰拿铁",
+    "keywords": [
+      "生椰拿铁",
+      "生椰",
+      "椰奶",
+      "椰乳"
+    ],
+    "tags": [
+      "清爽解腻",
+      "椰香浓郁"
+    ],
+    "sceneTitle": "椰香课间休息",
+    "description": "浓缩咖啡与椰奶渐层，椰子元素点缀",
+    "imageUrl": "assets/presets/coconut-latte.jpg"
+  },
+  {
+    "id": "rose-latte",
+    "name": "玫瑰拿铁",
+    "keywords": [
+      "玫瑰拿铁",
+      "玫瑰"
+    ],
+    "tags": [
+      "闺蜜打卡",
+      "花香轻盈"
+    ],
+    "sceneTitle": "玫瑰花香打卡",
+    "description": "玻璃杯中粉色与乳白色分层的玫瑰拿铁，配料以参考图为准",
+    "imageUrl": "assets/presets/rose-latte-reference.jpg"
+  },
+  {
+    "id": "americano",
+    "name": "美式咖啡",
+    "keywords": [
+      "美式咖啡",
+      "美式",
+      "黑咖"
+    ],
+    "tags": [
+      "早八续命",
+      "冰爽清透"
+    ],
+    "sceneTitle": "早八冰爽出发",
+    "description": "清透深琥珀色冰咖啡，大块晶莹冰块",
+    "imageUrl": "assets/presets/americano.jpg"
+  },
+  {
+    "id": "toffee-hazelnut",
+    "name": "太妃糖榛果拿铁",
+    "keywords": [
+      "太妃糖榛果拿铁",
+      "太妃榛果拿铁"
+    ],
+    "tags": [
+      "烘烤榛果",
+      "太妃糖香"
+    ],
+    "sceneTitle": "圣诞雪夜限定",
+    "description": "干净的透明玻璃杯盛热拿铁，奶泡中央有太妃糖细纹和少许榛果碎，杯壁干净无滴落",
+    "imageUrl": "assets/presets/toffee-hazelnut.jpg"
+  }
+]

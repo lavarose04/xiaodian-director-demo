@@ -342,7 +342,7 @@ function compareLayout(old){
    syncSamplePlayers();
  }
  renderHeader();
- document.querySelectorAll('[data-layout]').forEach(btn=>btn.setAttribute('aria-pressed',String((btn.dataset.layout==='old')===old)));
+ showComparison(document.getElementById('demo-note'));
  if(state.step===2)syncDirectorNarration();
  if(state.step===3){
    document.getElementById('app').innerHTML=renderStep3();
@@ -350,12 +350,6 @@ function compareLayout(old){
  }
  if(state.step===4){updateMiniPlayer();syncPlayerDOM()}
 }
-function showComparison(note){
- note.style.display='flex';
- note.innerHTML='<span>'+(state.step?'流程演示 · 预录样片':'交互对比')+'</span><div role="group" aria-label="对比新旧方案"><button data-layout="old" onclick="compareLayout(true)" aria-pressed="'+classicLayout()+'">旧版</button><button data-layout="new" onclick="compareLayout(false)" aria-pressed="'+!classicLayout()+'">新版</button></div>';
-}
-
-
 function imageArgs(project,index){return {productName:project.productName,imageUrl:project.productImageUrl,useSampleImage:project.isSampleImage,cropCenter:project.imageCropSource===project.productImageUrl?(project.imageCropCenter??.5):.5,rhythmId:project.rhythmId,...boardVideoArgs(project,index)}}
 
 
@@ -3463,8 +3457,7 @@ function enterPreview(){
       const modal = document.getElementById('settings-modal');
       if(matchMedia('(max-width: 760px)').matches){
         const compare=document.createElement('div');compare.className='demo-note compare-mobile';
-        showComparison(compare);compare.firstElementChild.textContent='界面对比';
-        compare.querySelectorAll('button').forEach(b=>b.onclick=()=>{closeSettingsModal();compareLayout(b.dataset.layout==='old')});
+        showComparison(compare);
         body.lastElementChild.before(compare);
       }
       openDialog('settings-modal');
