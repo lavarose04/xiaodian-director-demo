@@ -420,7 +420,7 @@ const demoFilms={
  '生椰拿铁':['coconut_latte','午后伏案，揉揉眉心','椰奶和浓缩咖啡交融','和同学举杯休息','下午满课又犯困？','来杯生椰拿铁，椰香清甜，冰咖啡刚好醒神。','下课约上搭子，一起喝一杯！'],
  '太妃糖榛果拿铁':['xmas','圣诞树旁，镜头缓缓推向热拿铁','镜头沿杯壁上移，聚焦奶泡上的太妃糖细纹与榛果碎','女生双手捧杯，抬眼望向窗外飘雪','下雪的平安夜，来杯热的。','太妃糖混着烘烤榛果。','圣诞快乐，给自己留一杯暖。'],
  '热黑糖珍珠奶茶':['festive','节日灯光下，热奶茶轻轻落在桌上','沿着杯壁拍珍珠与黑糖的层次','窗边捧起奶茶，轻啜一口','节日里，来点热乎的。','黑糖裹着珍珠，每一口都暖暖的。','一起喝杯热奶茶吧！'],
- '玫瑰拿铁':['rose_cinema','斑驳日光下手持粉色拿铁','玫瑰花瓣浮在细腻奶泡上','举杯轻啜，微笑放松','午后慢下来，尝一杯温柔的玫瑰拿铁。','玫瑰香裹着奶咖，清甜不腻。','顺路带一杯，给自己放个小假。'],
+ '玫瑰拿铁':['rose_cinema','纱帘轻轻掠过，暖阳照亮木桌上的玫瑰拿铁。','一片玫瑰花瓣缓缓落在奶泡上。','女生在窗边轻啜一口，闭上眼微笑。','午后的光，慢一点。','玫瑰香落进奶咖，清甜不腻。','一杯玫瑰拿铁，给自己放个小假。'],
  '千目抹茶':['matcha','暖阳照进吧台，镜头迅速推近抹茶与牛乳的分层','冰块落入抹茶奶泡，镜头沿着水珠滑下，再拉回杯口，吸管轻搅','女生笑着端起抹茶，迎着阳光喝下一口',...matchaLines]
 };
 function demoName(p){
@@ -428,7 +428,7 @@ function demoName(p){
  if(name==='千目抹茶'&&p.rhythmId==='visual-impact')return name;
  return {'pain-point':'生椰拿铁','visual-impact':'珍珠奶茶','vibe-visit':'玫瑰拿铁','festive':'太妃糖榛果拿铁'}[p.rhythmId];
 }
-function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':'')}
+function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':demoName(p)==='玫瑰拿铁'?'?v=d66f7fe3':'')}
 const isDemoMovie=url=>/^static\/samples\/[a-z0-9_-]+\.mp4(?:\?v=[a-z0-9]+)?$/.test(url);
 let openingBoardExample=false;
 function openBoardExample(){
@@ -505,6 +505,11 @@ function demoStory(p){
      summary='逆光穿过窗帘，慢镜头沿杯口移动，最后停在独自喝饮品的侧影上。';
      scenes.splice(0,3,'暖金色的阳光穿过纱帘，照在桌上的'+name+'。','慢镜头贴近杯口，光斑在细小的涟漪里晃动。','窗边，女生侧身捧杯，轻啜一口，闭眼放松。');
      acts.splice(0,3,'把午后慢下来。','让阳光落进杯子里。','一杯'+name+'，给自己放个小假。');
+     if(name==='玫瑰拿铁'){
+       scenes.splice(0,3,...film.slice(1,4));
+       acts.splice(0,3,...film.slice(4));
+       summary='纱帘掠过窗边的玫瑰拿铁，花瓣落在奶泡上，最后停在轻啜后的微笑。';
+     }
    }else if(p.rhythmId==='festive'){
      const cold=p.temperature==='cold'||/冰|冷萃|冷泡|iced|cold/i.test(name);
      const holiday=p.festival||'节日', detail=cold?'杯壁上的水珠':'杯口的热气';
@@ -531,7 +536,7 @@ function demoStory(p){
 }
 let copyVariant=0;
 async function demoData(path,p){
- if(path==='/samples')return (await fetch('assets/v1/catalog.json')).json();
+ if(path==='/samples')return (await fetch('assets/v1/catalog.json?v=d66f7fe3')).json();
  await delayDemo(350);
  if(path==='/creative')return demoStory(p);
  if(path.split('?')[0]==='/images/quality')return {status:'pass',checked:false,fallback:false,message:'图片仅在本机预览，演示版不做云端质检'};
