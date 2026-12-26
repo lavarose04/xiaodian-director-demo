@@ -1,5 +1,5 @@
 const RHYTHM_TEMPLATES = [
-      {id:'pain-point',name:'日常种草',why:'约朋友喝一杯',flow:'① 日常场景 → ② 饮品特写 → ③ 好友碰杯',productShotIndex:1,photoLabel:'镜头 2 实拍图',durations:[4,6,5],roles:['说出顾虑', '分层特写', '好友碰杯'],sceneTypes:['campus','product','cheers']},
+      {id:'pain-point',name:'日常种草',why:'约朋友喝一杯',flow:'① 日常场景 → ② 饮品特写 → ③ 好友碰杯',productShotIndex:1,photoLabel:'镜头 2 实拍图',durations:[4,6,5],roles:['日常场景', '饮品特写', '好友碰杯'],sceneTypes:['campus','product','cheers']},
       {id:'visual-impact',name:'新品招牌',why:'展示用料和口感',flow:'① 饮品制作 → ② 细节特写 → ③ 品尝',productShotIndex:0,photoLabel:'镜头 1 实拍图',durations:[3,8,4],roles:['倒入', '细节特写', '喝一口'],sceneTypes:['product','detail','cheers']},
       {id:'vibe-visit',name:'氛围大片',why:'慢镜头拍出质感',flow:'① 环境空镜 → ② 细节慢镜 → ③ 人物品尝',productShotIndex:2,photoLabel:'镜头 3 主体参考',durations:[5,4,6],roles:['光穿过纱帘', '慢动作特写', '喝一口'],sceneTypes:['campus','detail','cheers']},
       {id:'festive',name:'节日限定',why:'介绍限定款或优惠',flow:'① 节日场景 → ② 饮品特写 → ③ 人物品尝',productShotIndex:0,photoLabel:'三镜主体参考',durations:[4,5,6],roles:['节日开场', '热气细节', '人物暖手'],sceneTypes:['product','detail','cheers']}
@@ -592,7 +592,31 @@ function demoTake(p){
  };
  const set=sets[p.rhythmId];
  const ids=['auto','fun','relatable','recommend','story','story','fun'];
- const requested=p.voiceAngle||'auto';
+ // The public page can match directions locally, but never sends a free-text request to an AI service.
+ let requested=p.voiceAngle||'auto';
+ if(requested==='custom'){
+   const instruction=(p.voiceRequest||'').replace(/(?:不要|不提|别提|别用|不用|避免|去掉)[^，。；,;]*/g,'');
+   const directions=[
+     [/简短|短点|短一|精简|简洁|简练|少点字|短句|简约/,'short'],
+     [/幽默|有趣|俏皮|趣味|搞笑|活泼|好玩/,'fun'],
+     [/共鸣|治愈|温柔|暖心|走心|安慰/,'relatable'],
+     [/故事|叙事|回忆|情节/,'story'],
+     [/聊天|熟客|朋友|口语|随意|日常/,'chat'],
+     [/推荐|自然|安利|种草/,'recommend']
+   ];
+   requested=directions.find(([pattern])=>pattern.test(instruction))?.[1];
+   if(!requested)throw Error('演示版没有匹配的示例，原稿已保留。可试试“简短一点”或手动修改整段。');
+   if(requested==='short'||requested==='chat'){
+     const options=requested==='short'?[
+       ['歇一会儿。',short+'，','刚刚好。'],
+       ['来一杯？','今天喝'+short+'。','一起吧。']
+     ]:[
+       ['你到哪儿啦？','我点了杯'+short+'。','靠窗这桌，给你留了个位子。'],
+       ['你先别走。','我刚点的'+short+'，','要不要尝一口？']
+     ];
+     for(const acts of options){set.push(acts);ids.push(requested)}
+   }
+ }
  const recent=p.recentVoices||[];
  const start=requested==='auto'?(recent.length||p.variantIndex||0)%set.length:ids.indexOf(requested);
  const order=Array.from(set.keys()).map(i=>(i+Math.max(0,start))%set.length);
@@ -607,12 +631,14 @@ function demoTake(p){
      story:['出门前，我看了眼时间。','还够喝杯'+short+'。','于是，今天有了最喜欢的十分钟。']
    };
    if(requested==='recommend'&&promo&&promo.length<=getRhythm(p.rhythmId,p).durations[2]*4&&p.rhythmId!=='vibe-visit')alternatives.recommend[2]=set[3][2];
-   const pos=set.push(alternatives[requested])-1;ids.push(requested);
-   order.splice(order.findIndex(i=>ids[i]!==requested),0,pos);
+   if(alternatives[requested]){
+     const pos=set.push(alternatives[requested])-1;ids.push(requested);
+     order.splice(order.findIndex(i=>ids[i]!==requested),0,pos);
+   }
  }
  const available=order.filter(i=>requested==='auto'||ids[i]===requested);
  const i=available.find(i=>!recent.includes(set[i].join('')))??available.sort((a,b)=>recent.indexOf(set[b].join(''))-recent.indexOf(set[a].join('')))[0];
- return {voiceoverActs:set[i],voiceover:set[i].join(''),voiceAngle:ids[i],recycled:recent.includes(set[i].join(''))};
+ return {voiceoverActs:set[i],voiceover:set[i].join(''),voiceAngle:p.voiceAngle==='custom'?'custom':ids[i],recycled:recent.includes(set[i].join(''))};
 }
 
 function demoStory(p){
@@ -795,7 +821,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         imageCropSource: null,
         isSampleImage: false,
         imageSource: 'auto',
-        briefVersion:3,endModes:{},endLayout:'minimal',season:preferences.season,shopType:preferences.shopType,temperature:'auto',...FestivalCalendar.pick(preferences.shopType),
+        briefVersion:3,endModes:{},endLayout:'minimal',season:preferences.season,shopType:normalizeShopType(preferences.shopType),temperature:'auto',...FestivalCalendar.pick(normalizeShopType(preferences.shopType)),
         nameEdited:false, tagsEdited:false, imageAutofillApplied:false, storePromo:'', alternatePromo:'',productKind:'新品',pendingCard:null, storeName:preferences.storeName||'', price:'',pickup:'',scene:'饭后',occasion:'元旦',
         publishCopy:null, publishKey:null, publishSourceBrief:null, publishEdited:false, publishEditVersion:0, publishRefreshing:false, publishMessage:'',
         imagePolish: null, imagePolishVersion: 0, imagePolishController: null,
@@ -1273,6 +1299,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.genMessages=saved.genMessages||['','',''];
         project.voiceTrack = saved.voiceTrack || null;
         project.voiceoverDraft = saved.voiceoverDraft ?? project.creative?.voiceover ?? '';
+        const stalePromoWarning = promoClaimWarning(project.voiceoverDraft, project);
+        if(stalePromoWarning) project.voiceMessage = stalePromoWarning;
         project.desiredBgm = normalizeBgm(saved.desiredBgm || saved.player?.bgm || project.desiredBgm);
         project.player.bgm = project.desiredBgm;
         project.imageSource = saved.imageSource || (saved.productImageUrl?.startsWith('assets/') ? 'preset' : 'auto');
@@ -1833,7 +1861,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         const festive=project.rhythmId==='festive';
         return {briefVersion:3,productName:project.productName,imageUrl:project.productImageUrl,
           sellingPoints:project.tags.filter(tag=>!sceneTags.includes(tag)),scenes:[],rhythmId:project.rhythmId,
-          variantIndex:project.variantIndex,storeName:project.storeName?.trim()||undefined,
+          variantIndex:project.variantIndex,productKind:project.rhythmId==='visual-impact'?project.productKind||'新品':undefined,
+          storeName:project.storeName?.trim()||undefined,
           season:project.creative?.filmSettings?.season||project.season,shopType:project.shopType,storePromo:project.storePromo?.trim()||undefined,
           ...(festive?{festival:project.festival,festivalDate:project.festivalDate,festivalYear:project.festivalYear,temperature:project.temperature}:{})};
       }
@@ -2131,7 +2160,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     function applyRhythmAudioDefaults(project=state) {
       project.voiceStyle=RHYTHM_VOICES[project.rhythmId] || 'friendly';
-      const bgm=project.rhythmId==='visual-impact'?'funky':project.rhythmId==='festive'&&project.festival==='圣诞'?'christmas':preferences.defaultBgm;
+      let bgm=project.rhythmId==='visual-impact'?'funky':preferences.defaultBgm;
+      if(project.rhythmId==='festive'){
+        const event=project.festival||'';
+        bgm=/圣诞/.test(event)?'christmas':/七夕|情人|告白|中秋/.test(event)?'jazz':
+          /店庆|周年|开业|跨年|春节|派对/.test(event)?'funky':/万圣|期末|夜市/.test(event)?'lofi':'guitar';
+      }
       project.desiredBgm=project.player.bgm=getBgm(bgm).name;
     }
 
@@ -2163,6 +2197,12 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     async function updateVoiceover(project = state) {
       const text = project.voiceoverDraft.trim();
       if (project.voiceUpdating || project.voiceRefreshing || !text) return;
+      const warning = promoClaimWarning(text, project);
+      if(warning){
+        project.voiceMessage = warning;
+        syncVoiceCard(project);
+        return false;
+      }
       project.voiceUpdating = true;
       project.voiceSuccess = false;
       project.voiceMessage = '';
@@ -2861,12 +2901,12 @@ function enterPreview(){
                 <p class="text-sm text-slate-600 max-w-[780px] leading-relaxed">${diff?.changed.includes('创意简介')?`<mark>${escapeHtml(dir.summary)}</mark>`:escapeHtml(dir.summary)}</p>
                 ${diff?`<div class="change-note">${diff.changed.length?'这次换了'+diff.changed.join('、'):'这次内容没有变化'}${diff.changed.length===1&&diff.changed[0]==='标题'?'，分镜和台词保持原样':''} <button type="button" onclick="undoCreative()" ${state.isGeneratingCreative?"disabled":""}>撤回，用上一个</button></div>`:''}
               </div>
-              <button type="button" onclick="switchCreativeDirection()" title="保留当前模板，重新构思分镜与口播" ${state.isRefreshingDir||state.voiceRefreshing ? 'disabled' : ''} class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-[13px] font-semibold text-slate-700 active:scale-[0.97] transition shrink-0">
+              <div class="refresh-story"><button type="button" onclick="switchCreativeDirection()" title="保留当前模板，重新构思分镜与口播" ${state.isRefreshingDir||state.voiceRefreshing ? 'disabled' : ''} class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-[13px] font-semibold text-slate-700 active:scale-[0.97] transition shrink-0">
                 <svg class="w-4 h-4 ${state.isRefreshingDir&&!state.switchingTo ? 'animate-spin' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
                 </svg>
-                <span>${state.isRefreshingDir&&!state.switchingTo ? '构思中…' : '换个创意'}</span>
-              </button>
+                <span>${state.isRefreshingDir&&!state.switchingTo ? '构思中…' : '重新生成分镜'}</span>
+              </button><small>同时更新口播</small></div>
             </div>
 
             ${rhythmSwitcher()}
@@ -2886,7 +2926,6 @@ function enterPreview(){
             <div class="talk-bottom">
               <span id="step2-vo-counter" class="num">${stats.chars} 字 · 约 ${stats.sec} 秒${stats.isOver?' · 略超 15 秒':''}</span>
               <button type="button" data-talk-listen title="使用本机中文语音试听，实际配音以成片为准" onclick="previewTalk(this)">试听口播</button>
-              <button id="step2-voiceover" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">手动修改</button>
             </div>
           </section>
           <p id="shooting-summary" class="mt-6 text-sm text-slate-600">${shootingSummary()}</p>
@@ -3029,7 +3068,6 @@ function enterPreview(){
                 <h4 class="talk-sound-label">配音音色</h4>
                 ${renderVoicePresets()}
                 ${renderNarrationActs()}
-            <button class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">编辑整片口播</button>
 
                 <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
                   <span id="step4-vo-counter" class="num text-[13px] font-semibold inline-flex items-center gap-1.5 ${stats.isOver ? 'text-[#D97706]' : 'text-emerald-600'}">
@@ -3907,7 +3945,7 @@ function enterPreview(){
             <input id="set-store-name" type="text" value="${escapeHtml(state.settings.storeName)}" placeholder="如：学堂路转角咖啡" class="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm text-slate-900 transition" />
           </div>
           <div class="film-settings">
-            ${[['season','人物服装',[['auto','跟随月份'],['summer','春夏装'],['autumn_winter','秋冬装']]],['shopType','门店类型',SHOP_TYPES]].map(([key,title,options])=>
+            ${[['season','人物服装',[['auto','跟随月份'],['summer','春夏装'],['autumn_winter','秋冬装']]],['shopType','门店场景',SHOP_TYPES]].map(([key,title,options])=>
               `<label>${title}<select id="set-${key}">${options.map(([id,text])=>`<option value="${id}" ${preferences[key]===id?'selected':''}>${text}</option>`).join('')}</select></label>`).join('')}
           </div>
           <div>
@@ -4183,7 +4221,7 @@ function enterPreview(){
     }
 
     function saveSettings(){
-      const next={season:document.getElementById('set-season').value,shopType:document.getElementById('set-shopType').value,voiceDefaultsVersion:3,storeName:document.getElementById('set-store-name').value.trim().slice(0,100),confirmedShop:true,voiceStyle:document.getElementById('set-voice').value,defaultBgm:document.getElementById('set-bgm').value};
+      const next={season:document.getElementById('set-season').value,shopType:normalizeShopType(document.getElementById('set-shopType').value),voiceDefaultsVersion:3,storeName:document.getElementById('set-store-name').value.trim().slice(0,100),confirmedShop:true,voiceStyle:document.getElementById('set-voice').value,defaultBgm:document.getElementById('set-bgm').value};
       try{localStorage.setItem('xd_preview_v1_settings_v5',JSON.stringify(next));preferences=next;closeSettingsModal();renderHeader();showToast('偏好设置已保存，下次创作生效')}catch{showToast('偏好未能保存，请检查浏览器存储')}
     }
 
@@ -4332,6 +4370,7 @@ function enterPreview(){
       const copy=createInitialState();
       for(const key of ['briefVersion','endModes','endLayout','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
         copy[key]=structuredClone(source[key]);
+      copy.shopType=normalizeShopType(source.shopType);
       copy.player.bgm=source.player.bgm;
       copy.step=step;copy.maxStep=2;
       state=copy;
@@ -4377,6 +4416,48 @@ function enterPreview(){
       const text=takeText(p);
       return {text,acts:voiceActsFor(p,text),angle:p.creative.talkAngle||'auto'};
     }
+    function placeTalkMenu(menu){
+      if(!menu.matches(':popover-open'))return;
+      const button=menu.previousElementSibling;
+      const position=()=>{
+        const r=button.getBoundingClientRect(),h=menu.offsetHeight;
+        const below=r.bottom+6;
+        const y=below+h>innerHeight-8&&r.top>h+12?r.top-h-6:below;
+        menu.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+        menu.style.left=Math.max(8,Math.min(innerWidth-8,r.right)-menu.offsetWidth)+'px';
+      };
+      position();
+      const control=new AbortController();
+      for(const event of ['scroll','resize'])window.addEventListener(event,position,{signal:control.signal});
+      menu.addEventListener('beforetoggle',()=>control.abort(),{once:true});
+    }
+    function pickTalk(button){
+      button.closest('[popover]').hidePopover();
+      if(button.id==='step2-voiceover')return openNarrationEditor();
+      if(button.dataset.angle!=='custom')return regenerateVoiceoverOnly(button.dataset.angle);
+      const owner=state;
+      const d=boardDialog(`<form class="brief-dialog"><h3>自定义口播</h3>
+        <label>希望怎么说？<textarea id="voice-request" required maxlength="160" autofocus placeholder="比如，像跟朋友聊天，简短一点。"></textarea></label>
+        <p>演示版按关键词匹配本地示例，支持简短、聊天、趣味、共鸣、推荐和故事。正式版可自由描述要求。</p>
+        <footer><button type="button" onclick="this.closest('dialog').close()">取消</button><button class="brief-primary">按要求改写</button></footer></form>`);
+      d.setAttribute('aria-label','自定义口播');
+      const field=d.querySelector('textarea');
+      d.querySelector('form').onsubmit=e=>{
+        e.preventDefault();
+        const text=field.value.trim();
+        if(!text){field.value='';field.reportValidity();return}
+        d.close();
+        if(state===owner)regenerateVoiceoverOnly('custom',text);
+      };
+    }
+    function talkMenu(lock,angle){
+      const options=[['auto','自由发挥','M3 12h18M15 6l6 6-6 6'],...TALK_ANGLES,['custom','自定义要求','M4 6h16M4 12h12M4 18h8']];
+      return `<button class="talk-more" type="button" aria-label="更多口播选项" popovertarget="talk-menu" ${lock}>${talkIcon('M6 9l6 6 6-6')}</button>
+        <div id="talk-menu" popover="auto" ontoggle="placeTalkMenu(this)" role="group" aria-label="口播改写方式">
+          ${state.briefVersion===3?options.map(([id,label,path])=>`<button type="button" data-angle="${id}" onclick="pickTalk(this)" ${angle===id?'aria-current="true"':''}>${talkIcon(path)}${label}</button>`).join(''):''}
+          <button type="button" id="step2-voiceover" aria-haspopup="dialog" onclick="pickTalk(this)">${talkIcon('M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4')}手动修改整段</button>
+        </div>`;
+    }
     function talkControls(){
       const {takeHistory=[],takeCursor=0,talkAngle}=state.creative;
       const busy=state.voiceRefreshing||state.voiceUpdating||state.isGeneratingCreative;
@@ -4385,18 +4466,16 @@ function enterPreview(){
       const versions=takeHistory.length>1;
       const hint=state.voiceRefreshing?'正在换个说法，保留原分镜…':
         state.step===4&&voiceIsDirty()?'演示版仅更新文案，样片原声不变':
-        '预设文案 · 样片原声不变';
+        '只换台词，保留三个镜头 · 样片原声不变';
       return `<div class="talk-controls" aria-busy="${!!state.voiceRefreshing}">
         <div class="talk-top">
           <h3>整片口播</h3>
           <span class="talk-hint" role="status">${hint}</span>
-          <button class="talk-change" data-voice-regenerate type="button" onclick="regenerateVoiceoverOnly()" ${lock}>
+          <div class="talk-split"><button class="talk-change" data-voice-regenerate type="button" onclick="regenerateVoiceoverOnly()" ${lock}>
             ${talkIcon('M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 15 1M4 14a8 8 0 0 0 15 1')}<span>${state.voiceRefreshing?'改写中…':'换个说法'}</span>
-          </button>
+          </button>${talkMenu(lock,angle)}</div>
         </div>
         <div class="talk-tools">
-          ${state.briefVersion===3?`<div class="talk-angles" role="group" aria-label="选择一个方向直接改写口播">${TALK_ANGLES.map(([id,label,path])=>
-            `<button type="button" data-angle="${id}" aria-pressed="${angle===id}" onclick="regenerateVoiceoverOnly(this.dataset.angle)" ${lock}>${talkIcon(path)}${label}</button>`).join('')}</div>`:''}
           ${versions?`<div class="take-nav">
             <button type="button" data-take="-1" onclick="moveTake(-1)" ${takeCursor>0?lock:'disabled'}>${talkIcon('M15 5l-7 7 7 7')}上一版</button>
             <span aria-live="polite" class="num">${takeCursor+1} / ${takeHistory.length}</span>
@@ -4405,9 +4484,22 @@ function enterPreview(){
         </div>
       </div>`;
     }
+
+    const UNCONFIRMED_PROMO_PATTERN = /半价|\d+(?:\.\d+)?折|折扣|优惠|特价|活动价|买一送一|买二赠一|满\d+减\d+|满\d+赠|免费|第二杯|今天开卖|今日特价|限时|立减\d+|买[^，。！？；、]{0,4}赠/g;
+    function unconfirmedPromoClaims(text, project = state){
+      const promo = String(project?.storePromo || '').trim();
+      const claims = String(text || '').match(UNCONFIRMED_PROMO_PATTERN) || [];
+      return [...new Set(claims.filter(claim => !promo.includes(claim)))];
+    }
+    function promoClaimWarning(text, project = state){
+      const missing = unconfirmedPromoClaims(text, project);
+      return missing.length ? `口播包含未填写的活动信息：${missing.join('、')}，请修改后再合成。` : '';
+    }
     function syncTalk(){
       const slot=document.querySelector('.talk-controls');
       if(!slot||!state.creative)return;
+      const menu=slot.querySelector('#talk-menu');
+      if(menu?.hidePopover)menu.hidePopover();
       slot.outerHTML=talkControls();
       const shoot=document.querySelector('[data-start-shoot]');
       if(shoot)shoot.disabled=state.isGeneratingCreative||state.voiceRefreshing;
@@ -4422,6 +4514,13 @@ function enterPreview(){
     }
     function applyTake(take){
       stopTalkPreview();
+      const warning = promoClaimWarning(take.text, state);
+      if(warning){
+        state.voiceMessage = warning;
+        notifyProject(state, warning);
+        syncVoiceCard();
+        return false;
+      }
       state.creative.voiceoverActs=take.acts;
       state.creative.talkAngle=take.angle;
       state.voiceMessage='';
@@ -4433,8 +4532,9 @@ function enterPreview(){
       if(document.querySelector('.line-editor'))return showToast('请先保存或取消正在修改的台词');
       const c=state.creative,next=c.takeCursor+delta;
       if(!c.takeHistory?.[next])return;
+      const previous=c.takeCursor;
       c.takeCursor=next;
-      applyTake(c.takeHistory[next]);
+      if(applyTake(c.takeHistory[next])===false){c.takeCursor=previous;return}
       document.querySelector('[data-take="'+delta+'"]:enabled')?.focus({preventScroll:true});
     }
     let talkPreview=null;
@@ -4460,7 +4560,7 @@ function enterPreview(){
       button.textContent='停止试听';
       window.speechSynthesis.speak(utterance);
     }
-    async function regenerateVoiceoverOnly(angle='auto'){
+    async function regenerateVoiceoverOnly(angle='auto',voiceRequest=''){
       const editing=document.querySelector('.line-editor textarea');
       if(editing){editing.focus();showToast('请先保存或取消正在修改的台词');return}
       const project=state,creative=project.creative,step=project.step;
@@ -4472,23 +4572,30 @@ function enterPreview(){
       project.voiceMessage='';project.pendingAngle=angle;project.voiceRefreshing=true;
       syncTalk();syncVoiceCard(project);
       try{
-        const result=await demoData('/voiceover',{...creativeParams(project),voiceAngle:angle,recentVoices,
+        const result=await demoData('/voiceover',{...creativeParams(project),voiceAngle:angle,recentVoices,...(angle==='custom'?{voiceRequest}:{}),
           creativeTitle:creative.title,summary:creative.summary,clips:creative.clips.map(clip=>({sceneDesc:clip.sceneDesc}))});
         if(!current())return;
         const acts=result.voiceoverActs,text=result.voiceover?.trim();
         if(!text||acts?.length!==3||acts.join('')!==text||text===before.text||(!result.recycled&&recentVoices.includes(text))){
           notifyProject(project,'这一版和之前太像了，保留原稿。试试另一个方向');return;
         }
+        const warning = promoClaimWarning(text, project);
+        if(warning){
+          project.voiceMessage = warning;
+          notifyProject(project, warning);
+          return;
+        }
         const after={text,acts,angle:result.voiceAngle||angle};
         rememberTake(before,after);
         applyTake(after);
         if(result.recycled)notifyProject(project,'这个方向的预设已看完，正在循环展示');
+        else if(angle==='custom')notifyProject(project,'已匹配本地示例，样片原声不变');
       }catch(error){if(current())notifyProject(project,error.message||'改写失败，已保留原稿')}
       finally{
         project.voiceRefreshing=false;project.pendingAngle=null;
         if(state===project&&project.step===step){
           syncTalk();syncVoiceCard(project);
-          const selector=angle==='auto'?'[data-voice-regenerate]':'[data-angle="'+angle+'"]';
+          const selector=angle==='auto'?'[data-voice-regenerate]':'.talk-more';
           document.querySelector(selector)?.focus({preventScroll:true});
         }
       }
@@ -4865,10 +4972,11 @@ async function stagePromo(project,value,signal,progress,next=project){
   let voiceTrack=null,composition=null;
   if(project.composition){
     progress('正在更新配音和字幕…');
-    voiceTrack=await playback.updateVoiceover(voiceover,signal,{...project,creative});
+    const updatedProject={...next,creative,storePromo:value};
+    voiceTrack=await playback.updateVoiceover(voiceover,signal,updatedProject);
     current();
     progress('正在用原镜头合成新版…');
-    composition=await playback.compose(project.clips,voiceTrack,project.player.bgm,undefined,signal,{...next,creative,storePromo:value});
+    composition=await playback.compose(project.clips,voiceTrack,project.player.bgm,undefined,signal,updatedProject);
     current();
     if(!composition?.videoUrl||!composition.previewUrl)throw Error('未收到新版视频');
     const response=await fetch(composition.previewUrl,{headers:{Range:'bytes=0-0'},signal});

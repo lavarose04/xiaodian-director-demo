@@ -234,7 +234,6 @@
 .ending-frame{display:block;position:relative;aspect-ratio:9/16;height:clamp(204px,21vw,268px);margin:auto;container-type:inline-size;overflow:hidden;text-align:left}
 .ending-layer{position:absolute;inset:0;pointer-events:none}
 .ending-frame>img,.ending-layer>img,.story-frames.ending-strip button .ending-frame img,.board-dialog .ending-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;max-height:none;border-radius:0;background:transparent;object-fit:contain}
-.ending-copy{display:block;width:100%;height:100%;background:linear-gradient(transparent var(--shade),#060c1950 calc(25% + var(--shade)*.75),#060c1989 calc(50% + var(--shade)*.5),#060c19ac calc(75% + var(--shade)*.25),#060c19b7)}
 .confirm-ending{text-align:center;margin-top:12px}
 .confirm-ending .ending-frame{height:min(46dvh,390px);border-radius:12px;background:#142133}
 .confirm-ending small{font-size:12px;display:block;margin-top:6px;color:#586e89}
@@ -260,7 +259,7 @@
 
 /* The wording picker belongs to the script; voice presets control sound only. */
 .talk-panel{background:white;border:1px solid #dfe6f0;border-radius:20px;box-shadow:0 6px 24px #0f172a09;padding:22px 24px 14px}
-.talk-top,.talk-tools,.take-nav,.talk-angles,.talk-bottom,.talk-controls button,.shops{display:flex;align-items:center}
+.talk-top,.talk-tools,.take-nav,.talk-bottom,.talk-controls button,.shops{display:flex;align-items:center}
 .talk-top{gap:14px}
 .talk-top h3{font-size:18px;font-weight:700;line-height:1.45;color:#132443;letter-spacing:-.03em}
 .talk-hint,.talk-info,.talk-bottom .num{font-size:13px;color:#5b6d87;line-height:1.6}
@@ -273,11 +272,8 @@
 .talk-controls[aria-busy=true] .talk-change{opacity:.84}
 @media(prefers-reduced-motion:no-preference){.talk-controls[aria-busy=true] .talk-change svg{animation:spin .8s linear infinite}}
 .talk-tools{justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
-.talk-angles{gap:9px;flex-wrap:wrap}
-.talk-angles button,.shops button{padding:0 14px;background:#fafbfd;border:1px solid #e0e6ef}
-.talk-angles svg{color:#577198}
-.talk-angles button[aria-pressed=true],.shops button[aria-pressed=true]{color:#164bc9;border-color:#88affc;background:#eff5ff}
-.talk-angles button[aria-pressed=true] svg{color:currentColor}
+.shops button{padding:0 14px;background:#fafbfd;border:1px solid #e0e6ef}
+.shops button[aria-pressed=true]{color:#164bc9;border-color:#88affc;background:#eff5ff}
 .take-nav{gap:9px;font-size:13px;color:#566986;margin-left:auto}
 .take-nav button{color:#2355c5;gap:0;font-size:13px;padding:0 3px}
 .talk-bottom{padding-top:10px;gap:4px;border-top:1px solid #eef2f7;margin-top:14px}
@@ -299,7 +295,6 @@
  .talk-top{display:grid;grid-template-columns:1fr auto;gap:4px 6px}
  .talk-hint{grid-row:2;grid-column:1/-1}
  .talk-top h3{font-size:17px}
- .talk-angles{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
  .talk-controls button,.talk-bottom button,.shops button{min-height:44px;padding:0 6px}
  .talk-tools{gap:0;margin-bottom:10px}
  .take-nav{margin:5px auto 0}
@@ -362,6 +357,34 @@
 .ending-editor .card-review.ending-review{border:0;box-shadow:none;padding:0}
 .ending-editor .ending-layout{gap:18px}
 .ending-editor .ending-preview-link .ending-frame{width:112px}
+.talk-split{display:flex;align-items:stretch;margin-left:auto;flex:none}
+.talk-split .talk-change{border-radius:12px 0 0 12px;margin:0}
+.talk-split .talk-more{border-radius:0 12px 12px 0;background:#2254d3;color:#fff;min-width:40px;border-left:1px solid #ffffff57}
+.talk-split .talk-more:hover:not(:disabled),.talk-split:has(:popover-open) .talk-more{background:#163fae;color:white}
+#talk-menu{position:fixed;inset:auto;margin:0;padding:6px;width:min(216px,90vw);max-height:calc(100dvh - 16px);overflow:auto;border-radius:16px;background:#fff;border:1px solid #dce5f3;box-shadow:0 14px 42px #182f5b21,0 2px 8px #182f5b0c}
+#talk-menu button{justify-content:flex-start;width:100%;padding:0 12px;gap:12px;text-align:left;min-height:40px}
+#talk-menu svg{color:#5671a1}
+#talk-menu [aria-current=true]{color:#164abd;background:#eff5ff}
+#talk-menu [aria-current=true]::after{content:"✓";margin-left:auto}
+#talk-menu #step2-voiceover{border-top:1px solid #e7edf6;border-radius:0 0 9px 9px;margin-top:5px}
+.talk-tools:not(:has(.take-nav)){margin:0;height:14px}
+@media(max-width:640px){
+ .film-choices{align-items:flex-start;gap:14px}
+ .film-choices strong{flex-basis:100%}
+ .film-choices .purpose-choice span,.event-picks .custom-event{font-size:13px;padding:9px 12px}
+ .film-line{font-size:12px}
+ .season-editor{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+ .season-editor label:last-of-type{grid-column:1/-1}
+ .season-editor select{width:100%;max-width:none}
+ .refresh-story{justify-items:end}
+ .talk-split .talk-more{min-width:42px}
+ .talk-split .talk-change{padding-inline:10px}
+ .talk-split .talk-change svg{display:none}
+ .ending-editor.board-dialog{padding:16px}
+ .ending-editor .ending-layout{gap:10px}
+ .ending-editor .ending-preview-link .ending-frame{width:78px}
+ .ending-summary button,#talk-menu button{min-height:44px}
+}
 .event-reference{font-size:13px;line-height:1.6;color:#365682;overflow-wrap:anywhere}
 .ending-zoom .event-reference{display:block;margin-top:4px}
 
@@ -403,5 +426,3 @@
  .ending-layout .ending-fields,#brief-fields .ending-review .ending-layout .ending-fields.shop-info,.ending-editor .ending-layout .ending-fields{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.end-layouts button{transition:none}}
-
-@media(max-width:760px){.ending-editor.board-dialog{padding:16px}.ending-summary button{min-height:44px}}

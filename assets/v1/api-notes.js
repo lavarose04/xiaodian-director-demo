@@ -25,12 +25,12 @@
     ],
     2:[
       ['.creative-overview-copy h2','创意标题与思路','首次生成时，模型结合商品资料、镜头提示词和营销写作规则，一次写出三幕画面、口播和宣发初稿。','/api/creative',seed],
-      ['[onclick="switchCreativeDirection()"]','换个创意方向','重新生成一整套分镜。','/api/creative',seed],
+      ['[onclick="switchCreativeDirection()"]','重新生成分镜','更新三幕画面和口播。','/api/creative',seed],
       ['[onclick^="switchRhythmInStep2"]','切换镜头节奏','切换拍法会同时改变每幕时长、镜头动作和口播说服顾客的方式。','','模板配置'],
       ['#board-tools','商品预演','三幕各生成 1 张，第二幕可补起止 2 张。每幕可确认用作视频首帧，第二幕可同时指定尾帧。','/api/images/storyboard',dream],
       ['.director-summary-row','画面描述','只改这一幕的动作和细节。后端按模板补齐焦段、运镜和光线。已拍镜头需重拍才生效。','/api/shots/refine',seed],
       ['.director-voice-act','每幕台词','首次生成按规则写台词，讲想喝的理由，避免复述镜头动作。生成后核对每幕时长、用词和商品资料。','/api/creative',seed],
-      ['[onclick="regenerateVoiceoverOnly()"]','换个说法','根据商品和三幕画面换个角度写，避开最近用过的句式。演示版使用本地预设。','/api/voiceover',seed],
+      ['[onclick="regenerateVoiceoverOnly()"]','换个说法','根据商品和三幕画面换个角度写，避开最近用过的句式。右侧箭头可选风格、自定义要求或手动修改。演示版按关键词匹配本地示例。','/api/voiceover',seed],
       ['[onclick="startGeneration()"]','开始生成视频','正式版将确认的预演图逐幕作为首帧或首尾帧提交。未选用预演图的镜头沿用原拍法。演示版只播放样片。','/api/clips/batch',video]
     ],
     3:[
