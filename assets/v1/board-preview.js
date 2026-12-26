@@ -161,7 +161,7 @@ function boardTools(){
     ${!state.productImageUrl?'<button onclick="goToStep(1)">先添加商品图</button>':count||busy?
       `<button class="board-primary" onclick="generateBoards()" ${busy?'disabled':''}>${busy?'正在生成…':label+' · '+count+' 张'}</button>`:''}
     <p role="status">${boardDemo?'互动演示 · 美式使用实测图，其他商品使用样片。调整仅演示操作，不计费。':'按张计费，可跳过。开拍前逐幕确认首帧，第二幕可用起止图控制首尾。'}
-    ${mine?'点图可放大核对杯型和配料。':'样片只展示镜头运动，商品可能不同。'}</p></div>`;
+    ${mine?'点图可放大核对杯型和配料。':eventSampleNote()||'样片只展示镜头运动，商品可能不同。'}</p></div>`;
 }
 function switchBoards(mine){
   state.creative.showBoards=mine;

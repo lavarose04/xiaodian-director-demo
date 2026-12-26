@@ -4,128 +4,367 @@ function endingOn(p){
   return p.endModes?.[p.rhythmId]??['visual-impact','festive'].includes(p.rhythmId);
 }
 function endingToggle(p){
-  return `<label class="ending-toggle"><input type="checkbox" role="switch" aria-label="显示片尾信息" ${endingOn(p)?'checked':''} onchange="toggleEnding(this.checked)"><span>显示片尾信息</span></label>`;
+  return `<label class="ending-toggle"><span>片尾信息</span><input type="checkbox" role="switch" aria-label="显示片尾信息" ${endingOn(p)?'checked':''} onchange="toggleEnding(this.checked)"></label>`;
 }
-function endingFields(p){
+function endingFields(p,withStore=true){
   const field=(id,key,label,placeholder,max,required=false)=>`<label>${label} ${required?'<em>*</em>':'<small>选填</small>'}
     <input id="${id}" ${required?'required':''} maxlength="${max}" placeholder="${placeholder}" value="${escapeHtml(p[key]||'')}" oninput="editEnding('${key}',this.value)"></label>`;
-  return `<div class="ending-fields">
-    ${field('store-name','storeName','店名','南门转角咖啡',100,true)}
+  return `<div class="ending-fields ${withStore?'':'shop-info'}">
+    ${withStore?field('store-name','storeName','店名','南门转角咖啡',100):''}
     ${p.rhythmId==='festive'?field('festival-date','festivalDate','限定日期','12月24日–25日',36,true):field('drink-price','price','价格','例如 18 元',20)}
     ${field('pickup','pickup','取餐方式','到店自取',36)}
   </div>`;
 }
-function endingReview(p){
+const endLayouts = {minimal:'简约白字', cinema:'电影标题', paper:'奶油纸签'};
+function layoutPicker(p,compact=false){
+  return `<div class="end-layouts${compact?' compact':''}" role="group" aria-label="片尾样式">
+    ${Object.entries(endLayouts).map(([id,name])=>`<button type="button" data-layout="${id}"
+      aria-pressed="${id===(p.endLayout||'minimal')}" onclick="chooseEndLayout(this)">
+      ${compact?'':'<span class="layout-crop" aria-hidden="true"><span class="layout-art"></span></span>'}
+      <span>${name}</span></button>`).join('')}</div>`;
+}
+function chooseEndLayout(button){
+  const key=button.dataset.layout;
+  const d=document.querySelector('.ending-editor[open]');
+  if(d){
+    d.endingDraft.endLayout=key;
+    previewEndingDraft(d);
+  }else if(state.step===1){
+    editCardField('endLayout',key);
+  }
+}
+function endingReview(p,first=false){
   const on=endingOn(p);
-  const open=on&&(p.rhythmId==='festive'||!p.storeName?.trim()||p.endingExpanded);
-  return `<section class="card-review ending-review">
-    <div class="ending-top">${endingToggle(p)}
-      <span class="ending-note">${on?'最后 3 秒 · 文字叠在原画面上':'保留原画面和口播字幕'}</span>
-      <button type="button" class="ending-preview-link" onclick="zoomEnding()">预览第三幕</button>
-      ${on?`<button type="button" aria-expanded="${!!open}" aria-controls="ending-edit" onclick="expandEnding(this)">${open?'收起':'修改信息'}</button>`:''}
+  return `<section class="${first?'':'card-review '}ending-review">
+    <div class="ending-layout ${on?'':'ending-off'}">
+      <div class="ending-controls">
+        <div class="ending-top">${endingToggle(p)}
+          <span class="ending-note">${on?'最后 3 秒 · 仅预览，下载为原样片':'保留原画面和口播字幕'}</span>
+        </div>
+        ${on?layoutPicker(p)+endingFields(p,!first):''}
+        <small id="ending-warning" role="status"></small>
+        ${p.copyNeedsReview?'<small>口播已保留，请核对日期、店名和发布文案。</small>':''}
+      </div>
+      <button type="button" class="ending-preview-link" onclick="zoomEnding(this)" aria-label="预览第三幕">
+        <span class="ending-frame"><span class="ending-layer"></span></span>
+        <span class="ending-action">预览第三幕<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M9 2h5v5m0-5L9 7M2 9v5h5m-5 0 5-5"/></svg></span>
+      </button>
     </div>
-    ${on?`<div id="ending-edit" ${open?'':'hidden'}>${endingFields(p)}</div>
-     <div id="ending-brief" ${open?'hidden':''}>${escapeHtml(endingSummary(p))}</div>
-     <small id="ending-warning" role="status"></small>`:''}
-    ${p.copyNeedsReview?'<small>口播已保留，请核对日期、店名和发布文案。</small>':''}
   </section>`;
 }
 function endingSummary(p){
-  const mid=p.rhythmId==='festive'?p.festival+'限定 · '+p.festivalDate:p.price;
-  return [p.productName,mid,p.storeName,p.pickup].filter(Boolean).join(' · ');
+  return `<div class="ending-summary">
+    <span>${endingOn(p)?'片尾已开启 · '+(endLayouts[p.endLayout]||endLayouts.minimal):'片尾已关闭'}</span>
+    <button type="button" onclick="openEndingEditor()" aria-haspopup="dialog">编辑片尾</button>
+    <small role="status" id="shot-ending-warning"></small>
+    ${p.copyNeedsReview?'<small>请核对口播中的店名和日期</small>':''}
+  </div>`;
 }
-function expandEnding(button){
-  const edit=document.getElementById('ending-edit');
-  edit.hidden=!edit.hidden;
-  document.getElementById('ending-brief').hidden=!edit.hidden;
-  state.endingExpanded=!edit.hidden;
-  button.setAttribute('aria-expanded',String(!edit.hidden));
-  button.textContent=edit.hidden?'修改信息':'收起';
+function openEndingEditor(){
+  const project=state;
+  if(project.step!==2||project.isGeneratingCreative||project.voiceRefreshing)return showToast('请等待当前修改完成');
+  const draft=pendingDetails();
+  const d=boardDialog(`<div class="brief-dialog"><h3>编辑片尾</h3>
+    <div class="ending-draft"></div>
+    <footer><button type="button" onclick="this.closest('dialog').close()">取消</button>
+    <button type="button" class="brief-primary" data-save-ending>保存片尾</button></footer></div>`);
+  d.classList.add('ending-editor');
+  d.setAttribute('aria-label','编辑片尾');
+  d.endingDraft=draft;
+  renderEndingDraft(d);
+  d.querySelector('[data-save-ending]').onclick=async()=>{
+    if(state!==project||state.step!==2)return d.close();
+    const issue=endingIssue(draft);
+    if(issue){
+      d.querySelector('#festival-date')?.focus();
+      return;
+    }
+    if(!await endingFits(d))return;
+    const changes={};
+    for(const key of ['storeName','price','pickup','festivalDate','endModes','endLayout']){
+      if(JSON.stringify(project[key])!==JSON.stringify(draft[key]))changes[key]=draft[key];
+    }
+    d.close();
+    if(project.composition||project.pendingCard||project.pendingPromo!=null){
+      project.pendingCard=Object.keys(changes).length?changes:null;
+      saveCurrentDraftSilently();
+      refreshEndingSummary();
+      if(project.pendingCard||project.pendingPromo!=null)return updatePromo(project);
+      return;
+    }
+    if('storeName' in changes||'festivalDate' in changes){
+      invalidatePublishBrief(project);
+      project.copyNeedsReview=true;
+    }
+    Object.assign(project,changes);
+    if(project.creative.filmSettings)project.creative.filmSettings.festivalDate=project.festivalDate;
+    project.briefRevision++;
+    rememberStore(project);
+    saveCurrentDraftSilently();
+    refreshEndingSummary();
+  };
+}
+function refreshEndingSummary(){
+  const slot=document.querySelector('.ending-summary');
+  if(slot)slot.outerHTML=endingSummary(pendingDetails());
+  syncEnding();
+  document.querySelector('.ending-summary button')?.focus({preventScroll:true});
+}
+function renderEndingDraft(d){
+  d.querySelector('.ending-draft').innerHTML=endingReview(d.endingDraft);
+  refreshEndingMedia(d.querySelector('.ending-frame'));
+  previewEndingDraft(d);
+}
+function previewEndingDraft(d){
+  updateProof(d,d.endingDraft);
 }
 function toggleEnding(on){
-  const p=pendingDetails();
+  const d=document.querySelector('.ending-editor[open]');
+  const p=d?.endingDraft||pendingDetails();
   const modes={...p.endModes,[p.rhythmId]:on};
-  editEnding('endModes',modes);
-  if(state.step===1){syncBriefFields();syncPromoActions()}
-  else{
-    state.endingExpanded=on;
-    document.querySelector('.ending-review').outerHTML=endingReview(pendingDetails());
-    syncEnding();
+  if(d){
+    p.endModes=modes;
+    renderEndingDraft(d);
+  }else{
+    editCardField('endModes',modes);
+    syncBriefFields();
   }
   document.querySelector('.ending-toggle input')?.focus({preventScroll:true});
 }
 function editEnding(key,value){
-  if(state.step===1)return editCardField(key,value);
-  // A finished video stays playable until the merchant confirms recomposition.
-  if(state.composition){
-    editCardField(key,value);
-  }else{
-    if(key==='festivalDate'&&state.festivalDate!==value){
-      if(state.festival==='冬至大寒')state.copyNeedsReview=true;
-      if(state.creative.filmSettings)state.creative.filmSettings.festivalDate=value;
-    }
-    state[key]=value;state.briefRevision++;
-    if(key==='festivalDate')invalidatePublishBrief(state);
-    saveCurrentDraftSilently();
-  }
-  syncEnding();
+  const d=document.querySelector('.ending-editor[open]');
+  if(!d)return editCardField(key,value);
+  d.endingDraft[key]=value;
+  previewEndingDraft(d);
 }
 function endingIssue(p){
   if(!endingOn(p))return '';
-  if(!p.storeName?.trim())return '请填写店名，或关闭片尾信息';
   if(p.rhythmId==='festive'&&!p.festivalDate?.trim())return '请填写限定日期，或关闭片尾信息';
   return '';
 }
-function endingFrame(src,label){
-  const url=state.clips?.[2]?.videoUrl;
-  const actual=url?.startsWith('/media/')&&!state.creative?.showBoards;
-  const still=actual?`<video muted playsinline preload="auto" src="${escapeHtml(url)}#t=${Math.max(0,directorTimeline()[2].duration-1.5)}" aria-label="第三幕原镜头"></video>`:
-    `<img src="${escapeHtml(src)}" alt="第三幕 · ${escapeHtml(label)}">`;
-  return `<div class="story-frames board-strip ending-strip"><button type="button" onclick="zoomEnding(this)" aria-label="放大第三幕片尾预览">
-    <span class="ending-frame">${still}<span class="ending-layer"></span></span>
-    <small>${actual?'原镜头 · 片尾预览':escapeHtml(label)}</small></button></div>`;
+function endingMedia(src,label){
+  const clip=state.clips?.[2]?.videoUrl;
+  if(clip?.startsWith('/media/')&&!state.creative?.showBoards){
+    const time=Math.max(0,directorTimeline()[2].duration-1.5);
+    return {src:clip+'#t='+time,label:'原镜头 · 片尾预览',video:true};
+  }
+  return {src,label,video:false};
 }
-function zoomEnding(button=document.querySelector('.ending-strip button')){
-  if(!button)return showToast('请先切换到样片，或生成第三幕预演图');
-  const d=boardDialog('<button type="button" aria-label="关闭大图">关闭 ×</button>');
+function endingMediaTag(media){
+  const src=escapeHtml(media.src);
+  return media.video?`<video muted playsinline preload="auto" src="${src}" aria-label="第三幕原镜头"></video>`:
+    `<img src="${src}" alt="第三幕 · ${escapeHtml(media.label)}">`;
+}
+function endingFrame(src,label){
+  const media=endingMedia(src,label);
+  return `<div class="story-frames board-strip ending-strip"><button type="button" onclick="zoomEnding(this)" aria-label="放大第三幕片尾预览">
+    <span class="ending-frame" data-source="${escapeHtml(media.label.split(' · ')[0])}">${endingMediaTag(media)}<span class="ending-layer"></span></span>
+    <small>${escapeHtml(media.label)}</small></button></div>`;
+}
+function refreshEndingMedia(thumb){
+  const board=document.querySelector('.ending-strip .ending-frame');
+  const current=thumb.querySelector(':scope > img,:scope > video');
+  if(board){
+    const media=board.firstElementChild;
+    if(current?.src!==media.src){
+      current?.remove();
+      const clone=media.cloneNode(true);
+      delete clone.dataset.captured;
+      thumb.prepend(clone);
+    }
+    thumb.dataset.source=board.dataset.source;
+    return;
+  }
+  // Product name edits and unfinished boards can change the fallback without a render.
+  const sample=typeof demoBoard==='function'?demoBoard(2):boardReference(2,true);
+  const record=state.creative?.showBoards?boardRecord(state,2):null;
+  const selected=record?.versions[record.pick]?.main;
+  const media=endingMedia(selected||sample.images[0],selected?'商品预演':'样片示意');
+  if(current?.getAttribute('src')!==media.src){
+    current?.remove();
+    thumb.insertAdjacentHTML('afterbegin',endingMediaTag(media));
+  }
+  thumb.dataset.source=media.label.split(' · ')[0];
+}
+function endingStatus(frame,p){
+  const status=!endingOn(p)?'已关闭片尾信息':!p.productName.trim()?'示例品名 · 最后 3 秒':'最后 3 秒';
+  return escapeHtml(frame.dataset.source)+' · '+status+' · 下载为原样片';
+}
+function zoomEnding(button){
+  const frame=button.querySelector('.ending-frame');
+  const p=button.closest(".ending-editor")?.endingDraft||pendingDetails();
+  const d=boardDialog(`<header><strong>第三幕预览</strong><button type="button" aria-label="关闭大图">关闭 ×</button></header>
+    <small>${endingStatus(frame,p)}</small>
+    ${frame.dataset.source?.startsWith('样片')?eventSampleNote():''}`);
   d.classList.add('ending-zoom');
   d.setAttribute('aria-label','第三幕片尾预览');
-  d.append(button.querySelector('.ending-frame').cloneNode(true));
-  d.onclick=()=>d.close();
+  d.proofOwner=button.closest('.ending-editor,#brief-fields,.director-card');
+  d.append(frame.cloneNode(true));
+  if(endingOn(p)&&(state.step===1||button.closest('.ending-editor'))){
+    d.insertAdjacentHTML('beforeend',layoutPicker(p,true));
+  }
+  d.querySelector('button').onclick=()=>d.close();
+  d.onclick=e=>{if(e.target===d)d.close()};
 }
-let proofTimer, proofRequest, proofUrl, proofKey;
-function syncEnding(){
-  const target=document.querySelector('.ending-strip .ending-layer');
-  const p=pendingDetails(),issue=endingIssue(p);
-  const brief=document.getElementById('ending-brief');
-  if(brief)brief.textContent=endingSummary(p);
-  const warning=document.getElementById('ending-warning');
-  if(warning)warning.textContent=issue;
-  clearTimeout(proofTimer);proofRequest?.abort();
-  if(!target)return;
-  const card=cardData(p);
-  if(!card||issue){target.replaceChildren();return}
-  const detail=card.festivalLabel||(/^[0-9]+(?:\.[0-9]+)?$/.test(card.price)?'¥'+card.price:card.price);
-  target.innerHTML=`<span class="ending-copy"><b>${escapeHtml(card.productName)}</b>${detail?'<span>'+escapeHtml(detail)+'</span>':''}<em>${escapeHtml([card.storeName,card.pickup].filter(Boolean).join(' · '))}</em></span>`;
-  if(typeof demoData==='function')return;
-  const key=JSON.stringify([p.rhythmId,card]);
-  const display=url=>{
-    for(const layer of document.querySelectorAll('.ending-layer')){
-      const img=new Image();img.alt='片尾信息 · '+card.productName;img.src=url;layer.replaceChildren(img);
+
+// GitHub Pages renders the three overlays inside the browser. No uploads or API.
+function previewCard(p){
+  return cardData({...p,productName:p.productName.trim()||demoName(p)});
+}
+const endMeasure=document.createElement('canvas').getContext('2d');
+const endProofs=new Map();
+function proofImage(rhythm,card){
+  const key=JSON.stringify([rhythm,card]);
+  if(endProofs.has(key))return endProofs.get(key);
+  const movie=card.layout==='cinema', paper=card.layout==='paper';
+  const title=card.productName,detail=card.festivalLabel||(/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price);
+  const shop=[card.storeName,card.pickup].filter(Boolean).join(' · ');
+  const parts=movie?[[detail,44,400,'#ffe1aa'],[title,84,600,'#fffaea'],[shop,40,400,'#fff5e5']]:
+    paper?[[title,70,650,'#40291e'],[detail,46,600,'#a44322'],[shop,39,400,'#674f41']]:
+    [[title,80,650,'white'],[detail,48,400,'white'],[shop,40,400,'#f3f3f3']];
+  const lines=[];
+  let height=0;
+  for(const [text,start,weight,ink] of parts){
+    if(!text)continue;
+    const family=movie&&weight>400?'Songti SC,STSong,SimSun,Noto Serif CJK SC,serif':'PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif';
+    let size=start,rows;
+    for(;size>=32;size-=2){
+      endMeasure.font=weight+' '+size+'px '+family;
+      rows=[''];
+      for(const ch of text.trim().replace(/\s+/g,' ')){
+        if(endMeasure.measureText(rows.at(-1)+ch).width>836)rows.push('');
+        rows[rows.length-1]+=ch;
+      }
+      if(rows.length<=2)break;
+    }
+    if(size<32)throw Error('片尾信息过长，请精简后再试');
+    if(lines.length)height+=movie?20:12;
+    const step=Math.round(size*1.24);
+    for(const row of rows){
+      lines.push(`<text x="${movie?540:paper?126:78}" y="${height+step/2}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${ink}">${escapeHtml(row)}</text>`);
+      height+=step;
+    }
+  }
+  const top=(paper?1712:1740)-height;
+  if(top<1270)throw Error('片尾信息过长，请精简后再试');
+  const backing=paper?`<defs><mask id="cut"><rect width="1080" height="1920" fill="white"/><circle cx="64" cy="${(top+1712)/2}" r="12"/><circle cx="1016" cy="${(top+1712)/2}" r="12"/></mask></defs>
+    <g mask="url(#cut)"><rect x="65" y="${top-41}" width="950" height="${height+97}" rx="18" fill="#201007" opacity=".2"/>
+    <rect x="64" y="${top-48}" width="952" height="${height+96}" rx="18" fill="#fff7e4" opacity=".975"/>
+    <rect x="94" y="${top-18}" width="6" height="${height+36}" fill="#bd6431"/></g>`:
+    `<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0d0a09" stop-opacity="0"/><stop offset=".25" stop-color="#0d0a09" stop-opacity=".12"/><stop offset=".75" stop-color="#0d0a09" stop-opacity=".67"/><stop offset="1" stop-color="#0d0a09" stop-opacity=".79"/></linearGradient></defs>
+    <rect y="${top-420}" width="1080" height="590" fill="url(#shade)"/><rect y="${top+170}" width="1080" height="720" fill="#0d0a09" opacity=".79"/>
+    ${movie?`<g transform="translate(540 ${top-45})"><path d="M-114 0H-28M28 0H114" stroke="#efd5a4" stroke-width="2"/><path d="M0 -14L4 -4L14 0L4 4L0 14L-4 4L-14 0L-4 -4Z" fill="#ffe1aa"/></g>`:''}`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">${backing}<g transform="translate(0 ${top})" text-anchor="${movie?'middle':'start'}" dominant-baseline="central">${lines.join('')}</g></svg>`;
+  const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  endProofs.set(key,src);
+  if(endProofs.size>12)endProofs.delete(endProofs.keys().next().value);
+  return src;
+}
+
+// Validate the selected artwork before continuing.
+async function endingFits(dialog=null){
+  const owner=state, step=owner.step;
+  const details=()=>dialog?.endingDraft||pendingDetails();
+  const project=details();
+  if(project.briefVersion!==3||!endingOn(project))return true;
+  const card=cardData(project);
+  const current=()=>owner===state&&state.step===step&&(!dialog||dialog.open)&&
+    JSON.stringify(cardData(details()))===JSON.stringify(card);
+  try{
+    await proofImage(project.rhythmId,card);
+    return current();
+  }catch(e){
+    if(current())showToast(e.message||'片尾暂时无法预览，请再试一次');
+    return false;
+  }
+}
+function updateCropSource(frame,choices){
+  const media=frame?.querySelector(':scope > img,:scope > video');
+  if(!media||!choices.length)return;
+  const copy=src=>{
+    for(const button of choices){
+      const crop=button.querySelector('.layout-crop');
+      let image=crop.querySelector('.backdrop');
+      if(!image){
+        image=new Image();image.alt='';image.className='backdrop';crop.prepend(image);
+      }
+      if(image.src!==src)image.src=src;
     }
   };
-  if(key===proofKey)return display(proofUrl);
-  const controller=proofRequest=new AbortController();
-  proofTimer=setTimeout(async()=>{
+  if(media.tagName==='IMG')return copy(media.src);
+  if(media.dataset.captured)return;
+  // Use a single still from the video instead of loading three more players.
+  media.dataset.captured='true';
+  const capture=()=>{
+    if(!media.isConnected||!media.videoWidth)return;
+    const canvas=document.createElement('canvas');
+    canvas.width=320;canvas.height=569;
+    canvas.getContext('2d').drawImage(media,0,0,320,569);
+    copy(canvas.toDataURL('image/jpeg',.88));
+  };
+  if(media.readyState>=2)capture();
+  else media.addEventListener('loadeddata',capture,{once:true});
+  media.addEventListener('seeked',capture,{once:true});
+}
+function updateProof(scope,p){
+  const layer=scope.querySelector('.ending-layer');
+  if(!layer)return;
+  const token=Symbol();
+  scope.proofToken=token;
+  const current=()=>scope.isConnected&&scope.proofToken===token;
+  const card=previewCard(p),issue=endingIssue(p),rhythm=p.rhythmId;
+  const warning=scope.querySelector('#ending-warning,#shot-ending-warning');
+  const save=scope.querySelector('[data-save-ending]');
+  const report=(msg,invalid=false)=>{
+    if(warning)warning.textContent=msg||issue;
+    if(save)save.disabled=!!issue||invalid;
+  };
+  const zoom=document.querySelector('.ending-zoom[open]');
+  const zoomHere=zoom?.proofOwner===scope;
+  const choices=Array.from(scope.querySelectorAll('[data-layout]'));
+  updateCropSource(scope.querySelector('.ending-frame'),choices);
+  const select=btn=>btn.setAttribute('aria-pressed',String(btn.dataset.layout===card?.layout));
+  choices.forEach(select);
+  if(zoomHere)zoom.querySelectorAll('[data-layout]').forEach(select);
+  report('');
+  if(!card){layer.replaceChildren();return}
+  const show=(slot,src)=>{
+    if(!slot||slot.firstElementChild?.src===src)return;
+    const img=new Image();img.alt='片尾信息 · '+card.productName;img.src=src;slot.replaceChildren(img);
+  };
+  const activeLayers=()=>{
+    const big=document.querySelector('.ending-zoom[open]');
+    const confirm=document.querySelector('.confirm-ending .ending-layer');
+    return [layer,big?.proofOwner===scope&&big.querySelector('.ending-layer'),
+      scope.matches('#brief-fields,.director-card')&&confirm].filter(Boolean);
+  };
+  const paint=async layout=>{
+    const chosen=layout===card.layout;
+    const art=choices.find(b=>b.dataset.layout===layout)?.querySelector('.layout-art');
     try{
-      const response=await fetch('/api/end-card/preview?rhythm='+encodeURIComponent(p.rhythmId),{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(card),signal:controller.signal});
-      if(!response.ok)throw Error(response.status===422?'片尾信息过长，请精简后再试':'片尾暂用排版示意');
-      const blob=await response.blob();
-      if(!blob.type.startsWith('image/png'))throw Error('片尾暂用排版示意');
-      if(controller.signal.aborted||!target.isConnected)return;
-      if(proofUrl)URL.revokeObjectURL(proofUrl);
-      proofKey=key;proofUrl=URL.createObjectURL(blob);display(proofUrl);
-    }catch(e){if(!controller.signal.aborted&&warning)warning.textContent=e.message}
-  },180);
+      const src=await proofImage(rhythm,{...card,layout});
+      if(!current())return;
+      show(art,src);
+      if(chosen)activeLayers().forEach(slot=>show(slot,src));
+    }catch(e){
+      if(!current())return;
+      art?.replaceChildren();
+      if(chosen){
+        activeLayers().forEach(slot=>slot.replaceChildren());
+        report(e.message||'暂时无法预览片尾',e.message?.includes('过长'));
+      }
+    }
+  };
+  const render=()=>{
+    paint(card.layout);
+    for(const btn of choices)if(btn.dataset.layout!==card.layout)paint(btn.dataset.layout);
+  };
+  render();
+}
+function syncEnding(){
+  const link=document.querySelector('#brief-fields .ending-preview-link,.ending-strip');
+  if(!link)return;
+  if(state.step===1)refreshEndingMedia(link.querySelector('.ending-frame'));
+  const scope=link.closest('#brief-fields')||document.getElementById('shot-ending-warning')?.closest('.director-card')||link.parentElement;
+  updateProof(scope,pendingDetails());
 }

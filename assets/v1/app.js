@@ -1,15 +1,15 @@
 const RHYTHM_TEMPLATES = [
-      {id:'pain-point',name:'痛点种草流',why:'和朋友碰个杯',flow:'① 场景钩子 → ② 商品微距 → ③ 饮用碰杯收尾',productShotIndex:1,photoLabel:'镜头 2 实拍图',durations:[4,6,5],roles:['疲惫痛点切入','微距分层解药','好友碰杯收尾'],sceneTypes:['campus','product','cheers']},
-      {id:'visual-impact',name:'视觉暴击流',why:'让招牌一眼抓人',flow:'① 液体动力学 → ② 商业微距 → ③ 小店爽感收尾',productShotIndex:0,photoLabel:'镜头 1 实拍图',durations:[3,8,4],roles:['液体动力学钩子','商业微距大片','校园小店爽感收尾'],sceneTypes:['product','detail','cheers']},
-      {id:'vibe-visit',name:'松弛氛围流',why:'拍一段午后电影',flow:'① 光影氛围 → ② 饮品微距 → ③ 松弛收尾',productShotIndex:2,photoLabel:'镜头 3 主体参考',durations:[5,4,6],roles:['光穿过纱帘','慢动作微距','轮廓光里的一口'],sceneTypes:['campus','detail','cheers']},
-      {id:'festive',name:'节日气氛流',why:'预告节日限定',flow:'① 节日开场 → ② 杯壁细节 → ③ 窗边小啜',productShotIndex:0,photoLabel:'三镜主体参考',durations:[4,5,6],roles:['节日开场','杯壁细节','窗边小啜'],sceneTypes:['product','detail','cheers']}
+      {id:'pain-point',name:'日常种草',why:'约朋友喝一杯',flow:'① 日常场景 → ② 饮品特写 → ③ 好友碰杯',productShotIndex:1,photoLabel:'镜头 2 实拍图',durations:[4,6,5],roles:['说出顾虑', '分层特写', '好友碰杯'],sceneTypes:['campus','product','cheers']},
+      {id:'visual-impact',name:'新品招牌',why:'展示用料和口感',flow:'① 饮品制作 → ② 细节特写 → ③ 品尝',productShotIndex:0,photoLabel:'镜头 1 实拍图',durations:[3,8,4],roles:['倒入', '细节特写', '喝一口'],sceneTypes:['product','detail','cheers']},
+      {id:'vibe-visit',name:'氛围大片',why:'慢镜头拍出质感',flow:'① 环境空镜 → ② 细节慢镜 → ③ 人物品尝',productShotIndex:2,photoLabel:'镜头 3 主体参考',durations:[5,4,6],roles:['光穿过纱帘', '慢动作特写', '喝一口'],sceneTypes:['campus','detail','cheers']},
+      {id:'festive',name:'节日限定',why:'介绍限定款或优惠',flow:'① 节日场景 → ② 饮品特写 → ③ 人物品尝',productShotIndex:0,photoLabel:'三镜主体参考',durations:[4,5,6],roles:['节日开场', '热气细节', '人物暖手'],sceneTypes:['product','detail','cheers']}
     ];
     const STILL_TEMPLATES = [
       {id:'pain-point',name:'场景种草',why:'没有新品和活动的日常',flow:'① 场景与饮品 → ② 商品微距 → ③ 静置尾卡',productShotIndex:1,photoLabel:'镜头 2 实拍图',durations:[4,6,5],roles:['日常场景与饮品','饮品分层微距','静置饮品与尾卡'],sceneTypes:['campus','product','cheers']},
       {id:'visual-impact',name:'上新亮相',why:'有新品或招牌时用',flow:'① 液体动力学 → ② 商业微距 → ③ 新品尾卡',productShotIndex:0,photoLabel:'镜头 1 实拍图',durations:[3,8,4],roles:['液体动力学钩子','商业微距大片','饮品与门店尾卡'],sceneTypes:['product','detail','cheers']},
       {id:'vibe-visit',name:'节点活动',why:'有活动或节日时用',flow:'① 节点光影 → ② 饮品微距 → ③ 活动尾卡',productShotIndex:2,photoLabel:'镜头 3 主体参考',durations:[5,4,6],roles:['节点饮品近景','饮品极近微距','活动信息尾卡'],sceneTypes:['campus','detail','cheers']}
     ];
-    const BGM_TRACKS=[{id:'lofi',name:'轻拍 Lo-fi',sub:'轻快放松'},{id:'guitar',name:'咖啡馆木吉他',sub:'温暖治愈'},{id:'jazz',name:'午后暖调',sub:'慵懒校园'},{id:'funky',name:'活力鼓点 Funky',sub:'明亮有弹性 · 视觉暴击流推荐'},{id:'christmas',name:'雪夜暖灯',sub:'钢琴与铃声 · 圣诞限定'}];
+    const BGM_TRACKS=[{id:'lofi',name:'轻拍 Lo-fi',sub:'轻快放松'},{id:'guitar',name:'咖啡馆木吉他',sub:'温暖治愈'},{id:'jazz',name:'午后暖调',sub:'慵懒校园'},{id:'funky',name:'活力鼓点 Funky',sub:'明亮有弹性 · 新品招牌推荐'},{id:'christmas',name:'雪夜暖灯',sub:'钢琴与铃声 · 圣诞限定'}];
     const VOICE_STYLES=[{id:'energetic',label:'元气种草'},{id:'friendly',label:'朋友安利'},{id:'gentle',label:'温柔治愈'}];
     const RHYTHM_VOICES={'visual-impact':'energetic','pain-point':'friendly','vibe-visit':'gentle','festive':'gentle'};
     const TWEAK_OPTIONS=['镜头更近','光线更亮','节奏更快','换个角度'];
@@ -172,17 +172,12 @@ function bindSamplePreviews(){
     }
 
     function purposePicker(){
+      if(state.briefVersion===3)return templateChoices(true);
       const items=[
         ['visual-impact','拍新品或招牌','<path d="M8 12h15l-2 15H10zM6 9h18m-9 0 2-6h5M10 17q4-2 6 0t6 0M26 12v6m-3-3h6"/>'],
         ['pain-point','选个日常时刻','<path d="M5 15h18v3a9 9 0 0 1-18 0zM23 16h2a4 4 0 1 1-4 6M4 28h22M10 11c4-4-3-4 1-8m5 8c4-4-3-4 1-8"/>'],
         ['vibe-visit','宣传限时优惠','<rect x="4" y="6" width="24" height="22" rx="4"/><path d="M10 3v6m12-6v6M4 12h24m-9 5-6 6m0-6h.1m5.9 6h.1"/>']
       ];
-      if(state.briefVersion===3){
-        items[0][1]='冲杯与微距';
-        items[1][1]='好友碰杯';
-        items[2]=['vibe-visit','电影感慢镜','<rect x="3" y="6" width="26" height="20" rx="3"/><path d="M9 6v20M23 6v20M3 13h6m14 0h6M3 19h6m14 0h6M14 13l5 3-5 3z"/>'];
-        items.push(['festive','节日限定','<path d="M5 15v13h22V15M3 10h26v5H3zM16 10v18M16 10c-12 0-10-13-3-6l3 6c12 0 10-13 3-6z"/>']);
-      }
       return `<div class="purpose-picker"  role="group" aria-label="选择拍摄模板">${items.map(([id,sub,shape])=>
         `<button type="button" data-purpose="${id}" aria-pressed="${state.rhythmId===id}" onclick="selectSampleTemplate(this.dataset.purpose)">
           <svg viewBox="0 0 32 32" aria-hidden="true">${shape}</svg>
@@ -198,20 +193,60 @@ function bindSamplePreviews(){
       if(controls)controls.innerHTML=purposeOptions();
     }
     function filmLabel(project){
-      if(project.rhythmId==='festive')return project.festival+'限定';
-      const month=new Date().getMonth()+1;
-      const season=project.creative?.filmSettings?.season||project.season;
-      const winter=season==='auto'?month>=10||month<=3:season==='autumn_winter';
-      return project.rhythmId==='vibe-visit'?'电影版 · 暖金逆光':winter?'秋冬装 · 冬日斜阳':'春夏装 · 午后阳光';
+      if(project.rhythmId!=='festive')return '';
+      const name=project.festival;
+      return FestivalCalendar.known(name)?name+'限定':name;
+    }
+    function festivalName(name){
+      return ({'冬至大寒':'冬至 / 大寒','元旦跨年':'元旦 / 跨年','圣诞':'圣诞节'})[name]||name;
+    }
+    function customFestival(){
+      const project=state,review=state.step===2;
+      const existing=FestivalCalendar.known(project.festival)?'':project.festival;
+      const dateField=review&&endingOn(pendingDetails());
+      const d=boardDialog(`<form class="brief-dialog">
+        <h3>自定义节日或活动</h3>
+        <label>活动名称<input autofocus required id="custom-event" maxlength="18" value="${escapeHtml(existing)}" placeholder="例如 三周年店庆、七夕、毕业季"></label>
+        ${dateField?`<label>片尾限定日期<input required id="custom-date" maxlength="36" placeholder="例如 6月18日–20日" value="${escapeHtml(existing?pendingDetails().festivalDate:'')}"></label>`:''}
+        <p>${review?'更换活动会重新生成分镜和口播，可撤回。':'日期在片尾信息中填写。演示版使用预录样片。'}</p>
+        <footer><button type="button" onclick="this.closest('dialog').close()">取消</button><button class="brief-primary">${review?'更新分镜':'使用这个活动'}</button></footer>
+      </form>`);
+      d.setAttribute('aria-label','自定义节日或活动');
+      const field=d.querySelector('#custom-event');
+      field.oninput=()=>field.setCustomValidity('');
+      d.querySelector('form').onsubmit=e=>{
+        e.preventDefault();
+        const name=field.value.trim(),date=d.querySelector('#custom-date');
+        if(!/^[\p{L}\p{N}_ ·&+、/（）()！!—-]+$/u.test(name)||!/[\p{L}\p{N}]/u.test(name)){
+          field.setCustomValidity('请用文字或数字填写活动名称');field.reportValidity();return;
+        }
+        if(date&&!date.value.trim()){date.value='';date.reportValidity();return}
+        d.close();
+        if(project!==state)return;
+        const settings=FestivalCalendar.known(name)?FestivalCalendar.pick(state.shopType,name):
+          {festival:name,festivalDate:name===existing?pendingDetails().festivalDate:'',festivalYear:null};
+        if(date)settings.festivalDate=date.value.trim();
+        if(review)return switchRhythmInStep2('festive',settings);
+        if(!preserveDirection())return;
+        invalidateBrief();
+        Object.assign(state,settings,{draftStarted:true});
+        applyRhythmAudioDefaults();render();saveCurrentDraftSilently();
+        document.getElementById('festival-date')?.focus();
+      };
     }
     function purposeOptions(){
       if(state.briefVersion===3){
         const template=getRhythm(state.rhythmId);
-        if(state.rhythmId!=='festive')return `<div class="film-line"><strong>${filmLabel(state)}</strong><span>${template.flow}</span></div>`;
+        if(state.rhythmId!=='festive')return `<div class="film-line"><span>${template.flow}</span></div>`;
+        const custom=!FestivalCalendar.known(state.festival);
+        const names=FestivalCalendar.suggestions(state.shopType);
+        if(!custom&&!names.includes(state.festival))names.push(state.festival);
         const group=(name,title,options)=>`<div class="purpose-choice" role="radiogroup" aria-label="${title}"><strong>${title}</strong>
           ${options.map(([v,label])=>`<label><input type="radio" name="${name}" value="${v}" ${state[name]===v?'checked':''} onchange="chooseBriefOption(this.name,this.value)"><span>${label}</span></label>`).join('')}</div>`;
-        return `<div class="film-choices">${group('festival','节日',FestivalCalendar.choices(state.shopType).map(v=>[v,({'冬至大寒':'冬至 / 大寒','元旦跨年':'元旦 / 跨年'})[v]||v]))}
-          ${group('temperature','饮品',[['auto',/冰|冷萃|冷泡|iced|cold/i.test(state.productName)?'自动 · 冰饮':'自动 · 热饮'],['hot','热饮'],['cold','冰饮']])}</div>`;
+        return `<div class="film-choices"><div class="event-picks">${group('festival','节日 / 活动',names.map(v=>[v,festivalName(v)]))}
+          <button class="custom-event" aria-haspopup="dialog" aria-pressed="${custom}" type="button" onclick="customFestival()">${custom?escapeHtml(state.festival)+' · 编辑':'＋ 自定义'}</button></div>
+          ${group('temperature','饮品温度',[['auto','自动识别'],['hot','热饮'],['cold','冰饮']])}</div>
+          <div class="film-line"><span>${template.flow}</span></div>`;
       }
       const [key,label,choices]={
         'visual-impact':['productKind','主推饮品',['新品','招牌']],
@@ -232,17 +267,18 @@ function bindSamplePreviews(){
     }
     function copyBrief(source){
       const copy=createInitialState();
-      for(const k of ['briefVersion','endModes','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','suggestedTags','nameEdited','tagsEdited','storeName','price','pickup','productKind','scene','occasion','storePromo','alternatePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','imageAutofillApplied','isSampleImage'])
+      for(const k of ['briefVersion','endModes','endLayout','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','suggestedTags','nameEdited','tagsEdited','storeName','price','pickup','productKind','scene','occasion','storePromo','alternatePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','imageAutofillApplied','isSampleImage'])
         if(k in source)copy[k]=structuredClone(source[k]);
       Object.assign(copy,source.pendingCard,{storePromo:source.pendingPromo??source.storePromo,step:1,maxStep:1,draftStarted:true});
+      copy.shopType=normalizeShopType(source.shopType);
       copy.player.bgm=source.player.bgm;
       return copy;
     }
     function cardData(project){
-      if(!endingOn(project)||!project.storeName?.trim())return undefined;
-      if(project.briefVersion===3)return {style:'light',productName:project.productName.trim(),storeName:project.storeName.trim(),
+      if(!endingOn(project)||(project.briefVersion!==3&&!project.storeName?.trim()))return undefined;
+      if(project.briefVersion===3)return {style:'light',layout:project.endLayout||'minimal',productName:project.productName.trim(),storeName:project.storeName?.trim()||'',
         pickup:project.pickup?.trim()||'',price:project.rhythmId==='festive'?'':project.price?.trim()||'',
-        festivalLabel:project.rhythmId==='festive'?project.festival+'限定 · '+(project.festivalDate||'').trim():''};
+        festivalLabel:project.rhythmId==='festive'?[filmLabel(project),project.festivalDate?.trim()].filter(Boolean).join(' · '):''};
       const event=project.rhythmId==='vibe-visit';
       return {productName:project.productName.trim(),storeName:project.storeName.trim(),
         price:event?'':project.price?.trim()||'',pickup:project.pickup?.trim()||'',
@@ -252,13 +288,13 @@ function bindSamplePreviews(){
     }
     function cardText(project){
       if(!endingOn(project))return '<small>不显示片尾信息</small>';
-      const card=cardData({...project,storeName:project.storeName?.trim()||'店名'});
+      const card=cardData(project.briefVersion===3?project:{...project,storeName:project.storeName?.trim()||'店名'});
       const prefix=project.briefVersion===3?'':project.rhythmId==='visual-impact'?card.productKind+' · ':card.scene?card.scene+'来一杯 · ':'';
       const detail=card.festivalLabel|| (project.briefVersion!==3&&project.rhythmId==='vibe-visit'?card.storePromo||'活动内容':/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price);
       return `<strong>${escapeHtml(prefix+(card.productName||'饮品名'))}</strong>${detail?'<span>'+escapeHtml(detail)+'</span>':''}<small>${escapeHtml([card.storeName,card.pickup].filter(Boolean).join(' · '))}</small>`;
     }
     function cardPreview(project){
-      if(project.briefVersion===3)return endingReview(pendingDetails());
+      if(project.briefVersion===3)return '';
       if(!cardData(project))return '';
       return `<section class="card-review"><div class="card-review-title"><b>第三幕尾卡</b><small>最后 ${getRhythm(project.rhythmId).durations[2]} 秒</small></div>
         <div class="card-review-text">${cardText(project)}</div>
@@ -268,15 +304,32 @@ function bindSamplePreviews(){
     function pendingDetails(){
       return {...state,...state.pendingCard,storePromo:state.pendingPromo??state.storePromo};
     }
+    // The creative flow only has a distinct campus branch. Keep legacy values
+    // readable in old drafts, but present one clear non-campus option here.
+    const SHOP_TYPES=[['general','普通门店'],['campus','校园店']];
+    function normalizeShopType(value){return value==='campus'?'campus':'general'}
+    function selectShopType(value){
+      value=normalizeShopType(value);
+      if(value===normalizeShopType(state.shopType)||!preserveDirection())return;
+      state.shopType=value;
+      if(!state.festival)Object.assign(state,FestivalCalendar.pick(value));
+      state.draftStarted=true;invalidateBrief();render();saveCurrentDraftSilently();
+      document.querySelector('[data-shop][aria-pressed="true"]')?.focus({preventScroll:true});
+    }
     function briefFields(){
       const event=state.briefVersion===2&&state.rhythmId==='vibe-visit',draft=pendingDetails();
       const promo=`<div class="brief-wide"><label for="store-promo-input">${event?'活动内容 <em>*</em>':'活动内容 <span>仅用于发布文案</span>'}</label>
         <input id="store-promo-input" ${event?'required':''} maxlength="36" value="${escapeHtml(draft.storePromo||'')}" oninput="onStorePromoInput(this.value)" placeholder="第二杯半价，1 月 1 日–3 日">
         ${event?'<small>用逗号隔开优惠和日期，口播会分两句读出。</small>':''}</div>`;
       if(state.briefVersion===3)return `<div id="brief-fields">
-        <div class="brief-heading"><b>片尾信息</b>${endingToggle(draft)}</div>
-        ${endingOn(draft)?endingFields(draft):'<small>保留原画面和口播字幕，已填信息仍会保存。</small>'}
-        <div class="brief-grid"><details class="brief-wide" ${draft.storePromo?'open':''}><summary>补充活动文案（选填）</summary>${promo}</details></div>
+        <div class="brief-heading"><b>门店信息</b><small>校园店会使用校园场景表达</small></div>
+        <div class="shops" role="group" aria-label="门店场景">${SHOP_TYPES.map(([key,label])=>`<button type="button" data-shop="${key}" aria-pressed="${normalizeShopType(draft.shopType)===key}" onclick="selectShopType(this.dataset.shop)">${label}</button>`).join('')}</div>
+        <div class="ending-fields shop-info">
+          <label>店名 <small>选填</small><input id="store-name" maxlength="100" placeholder="例如 南门转角咖啡" value="${escapeHtml(draft.storeName||'')}" oninput="editCardField('storeName',this.value)"></label>
+          <label>活动内容 <small>选填</small><input id="store-promo-input" maxlength="36" value="${escapeHtml(draft.storePromo||'')}" placeholder="例如 第二杯半价" oninput="onStorePromoInput(this.value)"></label>
+        </div>
+        <small class="talk-info">${draft.rhythmId==='vibe-visit'?'氛围大片只在发布文案中提及活动。':'填写活动后，可用于口播和发布文案。'}</small>
+        ${endingReview(draft,true)}
         <p id="promo-impact" hidden></p></div>`;
       return `<div id="brief-fields">
         <div class="brief-heading"><b>片尾信息</b><small>店名会在确认后自动记住</small></div>
@@ -294,7 +347,8 @@ function bindSamplePreviews(){
     function chooseBriefOption(key,value){
       if(!preserveDirection()){render();return}
       if(key==='festival'){
-        Object.assign(state,FestivalCalendar.pick(state.shopType,value));applyRhythmAudioDefaults();syncBriefFields();
+        invalidateBrief();Object.assign(state,FestivalCalendar.pick(state.shopType,value),{draftStarted:true});applyRhythmAudioDefaults();
+        document.getElementById('purpose-controls').innerHTML=purposeOptions();syncBriefFields();saveCurrentDraftSilently();return;
       }
       if(key==='temperature'&&value==='hot'&&/冰|冷萃|冷泡|iced|cold/i.test(state.productName)){
         value='cold';showToast('品名中有冰饮标记，已使用冰饮镜头');
@@ -304,8 +358,8 @@ function bindSamplePreviews(){
       state.draftStarted=true;invalidateBrief();saveCurrentDraftSilently();syncDraftBadge();
     }
     function rememberStore(project){
-      if(!project.storeName?.trim())return;
-      preferences.storeName=project.storeName.trim();preferences.confirmedShop=true;
+      preferences.shopType=normalizeShopType(project.shopType);
+      if(project.storeName?.trim()){preferences.storeName=project.storeName.trim();preferences.confirmedShop=true}
       try{localStorage.setItem('xd_preview_v1_settings_v5',JSON.stringify(preferences))}catch{showToast('本次店名仅在当前页面生效')}
     }
     function editCardField(key,value){
@@ -319,7 +373,7 @@ function bindSamplePreviews(){
     function validateBriefForm(project){
       const store=project.pendingCard?.storeName??project.storeName;
       const promo=(project.pendingPromo??project.storePromo??'').trim();
-      const issue=!endingOn({...project,...project.pendingCard})?null:!store?.trim()?['store-name','请先填写店名']:
+      const issue=!endingOn({...project,...project.pendingCard})?null:project.briefVersion!==3&&!store?.trim()?['store-name','请先填写店名']:
         project.rhythmId==='festive'&&!(project.pendingCard?.festivalDate??project.festivalDate)?.trim()?['festival-date','请填写限定日期']:
         project.briefVersion===2&&project.rhythmId==='vibe-visit'&&(!promo||promo.length>36)?['store-promo-input','请填写活动内容和时段，最多 36 个字符']:null;
       if(!issue)return true;
@@ -355,7 +409,7 @@ function bindSamplePreviews(){
     function pulseAutofill(node){node=node.closest?.('.autofill-field')||node;node.classList.add('is-autofilled');setTimeout(()=>node.classList.remove('is-autofilled'),900)}
 
     function publishOffer(project){
-      const label=project.rhythmId==='festive'?project.festival+'限定 · '+project.festivalDate:'';
+      const label=project.rhythmId==='festive'?[filmLabel(project),project.festivalDate].filter(Boolean).join(' · '):'';
       return [label,project.storePromo].filter(Boolean).join('，');
     }
     function publishBriefKey(project){return JSON.stringify([project.productName,project.tags,project.rhythmId,publishOffer(project)])}
@@ -432,7 +486,8 @@ function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+
 const isDemoMovie=url=>/^static\/samples\/[a-z0-9_-]+\.mp4(?:\?v=[a-z0-9]+)?$/.test(url);
 let openingBoardExample=false;
 function openBoardExample(){
- const example=new URLSearchParams(location.search).get('storyboard');
+ const params=new URLSearchParams(location.search);
+ const example=params.get('storyboard')||params.get('brief');
  if(example==='christmas'){
    openingBoardExample=true;
    try{
@@ -440,10 +495,16 @@ function openBoardExample(){
      chooseProductImage('toffee-hazelnut');
      Object.assign(state,FestivalCalendar.pick(state.shopType,'圣诞'),{storeName:'南门转角咖啡',pickup:'到店自取',festivalDate:'12月24日–25日',temperature:'hot',step:2,maxStep:2});
      applyRhythmAudioDefaults();
+     if(!params.has('storyboard')){
+       state.step=state.maxStep=1;render();
+       if(location.hash==='#brief-fields')requestAnimationFrame(()=>document.getElementById('brief-fields')?.scrollIntoView({block:'center'}));
+       return;
+     }
      state.creative=demoStory(state);
      state.voiceoverDraft=state.creative.voiceover;
      render();
    }finally{openingBoardExample=false}
+   if(location.hash==='#voiceover-card')requestAnimationFrame(()=>document.getElementById('voiceover-card')?.scrollIntoView({block:'center'}));
    return;
  }
  if(example==='matcha'){
@@ -483,6 +544,77 @@ async function requestBoard(p,part){
  await delayDemo(550);
  return {is_mock:true,image_url:image};
 }
+// Offline examples share the same controls as the model, never a generated soundtrack.
+function demoTake(p){
+ const product=p.productName.trim(),short=product.length<=9?product:'这杯';
+ const holiday=({'元旦跨年':'跨年','冬至大寒':p.festivalDate?.startsWith('1月')?'大寒':'冬至'})[p.festival]||p.festival||'节日';
+ const cold=p.temperature==='cold'||/冰|冷萃|冷泡|iced|cold/i.test(product);
+ const pearl=product==='珍珠奶茶',coco=product==='生椰拿铁',rose=product==='玫瑰拿铁',matcha=product==='千目抹茶';
+ const xmas=product==='太妃糖榛果拿铁'&&holiday==='圣诞'&&!cold;
+ const school=p.shopType==='campus';
+ const sets={
+  'visual-impact':[
+   pearl?['这杯，先别搅。','尝一口上面的焦糖碎和奶油，再把吸管插到底。','这口，才轮到珍珠。']:['先猜猜这是什么？','再靠近一点，看看杯子里的纹路。',short+'，猜对了吗？'],
+   ['给你出道选择题。',pearl?'先吃珍珠，还是先偷吃一口奶油？':'先拍一张，还是先喝一口？','我已经开喝了。'],
+   ['每次都说只尝一口。','可这杯'+short+'，刚递到我手上，','我就有点不想还了。'],
+   ['今天想喝点什么？',pearl?'喜欢嚼珍珠的，试试这杯珍珠奶茶。':'我会选'+short+'，趁刚做好。','先尝一小口。'],
+   ['有人说，就尝一口。','我把'+short+'递过去，数了三秒。','好嘛，又得点一杯。'],
+   ['别急，等它转个圈。','杯子里还在打着旋儿，旁边的人已经开始催了。','好啦，这杯归你。'],
+   ['这杯有个小秘密。',pearl?'奶油藏在焦糖碎下面，珍珠在杯底排队。':'换个角度看，杯子里的颜色也跟着变。','第一口，交给你。']
+  ],
+  'pain-point':[
+   [school?'这道题，先放一放。':'下午三点，谁先坐不住了？',coco?'椰奶和咖啡，倒是先碰了头。':matcha?'我点了杯千目抹茶。':'桌上多了杯'+short+'。','你看，对面也举杯了。'],
+   ['脑子说，今天就到这儿吧。','手倒是挺忙，已经点好了'+short+'。','来，为这五分钟碰个杯。'],
+   ['同一行字，看了三遍。',coco?'看椰奶和咖啡慢慢混在一起，':'看着手边的'+short+'，','突然，想跟你聊点别的。'],
+   ['要不要出来坐会儿？',matcha?'喜欢茶香，试试千目抹茶。':coco?'想喝椰香浓一点的，试试生椰拿铁。':'我今天选了'+short+'。','你的那杯，想好了吗？'],
+   ['本来只想歇五分钟。','你问我，这杯'+short+'怎么样。','结果我们聊了一个下午。'],
+   ['有些话，一个眼神就够了。','比如我看了你一眼，','你就知道，该去喝一杯了。'],
+   ['把手里的事暂停一下。','眼前这杯'+short+'，','比聊天框里的表情包更适合碰杯。']
+  ],
+  'vibe-visit':[
+   ['阳光挪了半张桌子。',rose?'玫瑰落在奶泡上。':'杯子里，光也晃了一下。','这个下午，什么安排都没有。真好。'],
+   ['今天的太阳，挺会挑座位。','偏偏坐进了我的杯子里。','喝一口，算不算晒过太阳了？'],
+   ['好久没这样坐着了。','看一点光，落进杯里。','不回消息，也不用想下一件事。'],
+   ['如果你也喜欢靠窗的位置，','带上'+short+'。','这一小段时间，可以全留给自己。'],
+   ['进门的时候，光还在窗台上。',rose?'花瓣轻轻一落，':'杯里起了一圈小波纹，','再抬头，阳光已经坐到了对面。'],
+   ['有一张桌子，下午才属于我。','光从杯沿慢慢滑过去。','我在这里，把今天分成了两半。'],
+   ['刚才那阵风，把窗帘掀开了。','桌上多了一小片晴天。','再坐一会儿，等它走。']
+  ],
+  festive:[
+   xmas?['小时候，圣诞袜里总有颗太妃糖。','长大以后，多加了一份浓缩。','原来大人的圣诞节，是这个味道。']:[holiday+'，你最想和谁过？',cold?'水珠沿着杯壁，慢慢滑下来。':'热气绕着杯口，打了个转。','想到谁，就约谁吧。'],
+   xmas?['今年圣诞，礼物装错地方了。','太妃糖、榛果，全装进拿铁里了。','这份不用拆，趁热喝。']:[holiday+'，猜猜我带了什么？','一杯'+short+'。','猜对了给你，猜错了也给你。'],
+   cold?[holiday+'，我还是想喝冰的。','连杯子都挂上了一层小水珠。','你也是一年四季都选冰的那种人吗？']:['每到'+holiday+'，我都有个小习惯。','捧着刚做好的'+short+'，','先暖一会儿手，再喝第一口。'],
+   [holiday+'，挑一杯送给谁？',xmas?'太妃糖的甜，烘烤榛果的香。':'今天我选'+short+'。',cold?'给那个总说要加冰的人。':'给那个一到冬天就手凉的人。'],
+   xmas?['说好只出来坐五分钟。','太妃糖榛果拿铁才喝了两口。','窗外下雪了。要不，再坐五分钟？']:['去年'+holiday+'，我们隔着屏幕。','今年，一杯'+short+'，','终于能当面递给你了。'],
+   [holiday+'，先许个小愿望。',cold?'等杯壁这颗水珠滑下去，':'等这缕热气慢慢散开，','就把那句想说的话，亲口告诉你。'],
+   ['今天的仪式感，有多大？','刚好一杯'+short+'那么大。','两只手，就能捧得住。']
+  ]
+ };
+ const set=sets[p.rhythmId];
+ const ids=['auto','fun','relatable','recommend','story','story','fun'];
+ const requested=p.voiceAngle||'auto';
+ const recent=p.recentVoices||[];
+ const start=requested==='auto'?(recent.length||p.variantIndex||0)%set.length:ids.indexOf(requested);
+ const order=Array.from(set.keys()).map(i=>(i+Math.max(0,start))%set.length);
+ const promo=p.storePromo?.trim();
+ if(promo&&promo.length<=getRhythm(p.rhythmId,p).durations[2]*4&&p.rhythmId!=='vibe-visit')set[3][2]=promo.replace(/[。！]$/,'')+'。';
+ if(requested!=='auto'){
+   order.sort((a,b)=>Number(ids[b]===requested)-Number(ids[a]===requested));
+   const alternatives={
+     fun:['先说好，只看一眼。',short+'一出现，','眼睛答应了，嘴没答应。'],
+     relatable:['有时候就想停一下。','拿起手边的'+short+'，','等自己慢慢跟上来。'],
+     recommend:['想换个口味的话，','试试这杯'+short+'。','先尝尝，再告诉我喜不喜欢。'],
+     story:['出门前，我看了眼时间。','还够喝杯'+short+'。','于是，今天有了最喜欢的十分钟。']
+   };
+   if(requested==='recommend'&&promo&&promo.length<=getRhythm(p.rhythmId,p).durations[2]*4&&p.rhythmId!=='vibe-visit')alternatives.recommend[2]=set[3][2];
+   const pos=set.push(alternatives[requested])-1;ids.push(requested);
+   order.splice(order.findIndex(i=>ids[i]!==requested),0,pos);
+ }
+ const available=order.filter(i=>requested==='auto'||ids[i]===requested);
+ const i=available.find(i=>!recent.includes(set[i].join('')))??available.sort((a,b)=>recent.indexOf(set[b].join(''))-recent.indexOf(set[a].join('')))[0];
+ return {voiceoverActs:set[i],voiceover:set[i].join(''),voiceAngle:ids[i],recycled:recent.includes(set[i].join(''))};
+}
+
 function demoStory(p){
  const coffee=p.productName?.includes('美式');
  const name=p.productName.trim(), rhythm=getRhythm(p.rhythmId,p);
@@ -531,7 +663,8 @@ function demoStory(p){
      summary=scenes[0]+scenes[1];
    }
  }
- const copy={title:name,body:acts.join(''),tags:'#校园下午茶 #饮品推荐'};
+ if(p.briefVersion===3)acts.splice(0,3,...demoTake(p.storePromo&&p.rhythmId!=='vibe-visit'?{...p,voiceAngle:'recommend'}:p).voiceoverActs);
+ const copy={title:name,body:acts.join(''),tags:'#下午茶 #饮品推荐'};
  return {title:variant?'换个角度看'+name:name,styleTag:rhythm.name,summary,rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:scene,duration:durations[i],visual_tags:[[standard?'产品推近':'场景近景','饮品微距','人物中景'][i],'自然光']}))}
 }
 let copyVariant=0;
@@ -542,8 +675,9 @@ async function demoData(path,p){
  if(path.split('?')[0]==='/images/quality')return {status:'pass',checked:false,fallback:false,message:'图片仅在本机预览，演示版不做云端质检'};
  if(path==='/polish-image')return {is_mock:true,uses_example:true,before_url:'assets/presets/matcha-latte.jpg',image_url:'assets/scenes/seedream-matcha.jpg',message:'仅展示抹茶示例，不会上传或更改你的原图'};
  if(path==='/shots/refine')return {summary:p.summary,sceneDesc:p.summary};
+ if(path==='/voiceover'&&p.briefVersion===3)return demoTake(p);
  if(path==='/voiceover'){const a=demoStory(p).voiceoverActs;if(p.storePromo)a[2]=p.storePromo+'。';if(a.join('')===state.creative.voiceover)a[0]='下午茶时间到了！';return {voiceover:a.join(''),voiceoverActs:a}}
- if(path==='/publish-copy'||path==='/social-copy')return {body:(copyVariant++%2?'今天的下午茶留给':'下课和搭子一起喝')+p.productName+(p.sellingPoints.length?'，'+p.sellingPoints.join('、'):'')+'。忙了一上午，给自己留几分钟歇一歇。'+(p.storePromo||''),tags:['#'+p.productName,'#校园日常','#下午茶','#饮品分享']};
+ if(path==='/publish-copy'||path==='/social-copy')return {body:(copyVariant++%2?'今天的下午茶留给':'约个朋友一起喝')+p.productName+(p.sellingPoints.length?'，'+p.sellingPoints.join('、'):'')+'。忙了一上午，给自己留几分钟歇一歇。'+(p.storePromo||''),tags:['#'+p.productName,'#小店日常','#下午茶','#饮品分享']};
  throw Error('此功能仅在正式版提供')
 }
 const playback={
@@ -661,7 +795,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         imageCropSource: null,
         isSampleImage: false,
         imageSource: 'auto',
-        briefVersion:3,endModes:{},season:preferences.season,shopType:preferences.shopType,temperature:'auto',...FestivalCalendar.pick(preferences.shopType),
+        briefVersion:3,endModes:{},endLayout:'minimal',season:preferences.season,shopType:preferences.shopType,temperature:'auto',...FestivalCalendar.pick(preferences.shopType),
         nameEdited:false, tagsEdited:false, imageAutofillApplied:false, storePromo:'', alternatePromo:'',productKind:'新品',pendingCard:null, storeName:preferences.storeName||'', price:'',pickup:'',scene:'饭后',occasion:'元旦',
         publishCopy:null, publishKey:null, publishSourceBrief:null, publishEdited:false, publishEditVersion:0, publishRefreshing:false, publishMessage:'',
         imagePolish: null, imagePolishVersion: 0, imagePolishController: null,
@@ -757,7 +891,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         targetStep,
         productName: project.productName.trim(),
         storeName:project.storeName,price:project.price,pickup:project.pickup,scene:project.scene,occasion:project.occasion,
-        briefVersion:project.briefVersion,endModes:project.endModes,season:project.season,shopType:project.shopType,temperature:project.temperature,
+        briefVersion:project.briefVersion,endModes:project.endModes,endLayout:project.endLayout,season:project.season,shopType:project.shopType,temperature:project.temperature,
         festival:project.festival,festivalDate:project.festivalDate,festivalYear:project.festivalYear,
         productKind:project.productKind,alternatePromo:project.alternatePromo,copyNeedsReview:project.copyNeedsReview,pendingCard:project.pendingCard,pendingPromo:project.pendingPromo, suggestedTags:project.suggestedTags,
         nameEdited:project.nameEdited, tagsEdited:project.tagsEdited, imageAutofillApplied:project.imageAutofillApplied, storePromo:project.storePromo,
@@ -880,7 +1014,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       if (target === 4 && !state.composition) return;
       if(state.step===2 && state.taskState && target===1)return editTaskCopy(1);
       if (target === 3 && !state.isGeneratingVideo && !state.composition) return;
-      if (state.step===1 && (state.pendingPromo!=null||state.pendingCard) && target!==1)showToast('仍显示原版，待更新信息已保存在填写页');
+      if (state.step===1 && (state.pendingPromo!=null||state.pendingCard) && target!==1)showToast(target===2&&state.briefVersion===3&&state.pendingCard?'片尾已按修改预览，开拍前请确认更新':'仍显示原版，待更新信息已保存在填写页');
       if (state.step === 4 && target < 4 && hasPendingMedia(state)) {
         showToast('正在保存修改，可继续预览或返回首页');
         return;
@@ -1104,10 +1238,11 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.alternatePromo=saved.alternatePromo||'';
         project.copyNeedsReview=Boolean(saved.copyNeedsReview);
         project.briefVersion=saved.briefVersion??(saved.scene||saved.occasion||saved.creative?.clips?.[2]?.seedance_prompt?.includes('35%')?2:3);
+        project.endLayout=saved.endLayout||"minimal";
         project.endModes=saved.endModes??(saved.creative&&project.briefVersion===3?{[saved.rhythmId]:!!saved.storeName}:{});
         project.season=saved.season||'auto';
         for(const key of ['season','shopType','temperature','festival','festivalDate','festivalYear'])
-          if(saved[key]!=null)project[key]=saved[key];
+          if(saved[key]!=null)project[key]=key==='shopType'?normalizeShopType(saved[key]):saved[key];
         project.productKind=saved.productKind==='招牌'?'招牌':'新品';
         project.scene=['早八','饭后','熬夜复习'].includes(saved.scene)?saved.scene:'饭后';
         project.occasion=saved.occasion==='期末周'?'期末周':'元旦';
@@ -1249,9 +1384,9 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       render();
     }
 
-    function submitStep1() {
+    async function submitStep1() {
       if (!state.productName.trim()) return triggerInputShake(document.getElementById('step1-product-input'));
-      if(!validateBriefForm(state))return;
+      if(!validateBriefForm(state)||!await endingFits())return;
       if(state.pendingPromo!=null||state.pendingCard)return updatePromo(state);
       if(state.creative)return goToStep(state.composition?4:2);
       return requestCreative(false);
@@ -1699,7 +1834,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         return {briefVersion:3,productName:project.productName,imageUrl:project.productImageUrl,
           sellingPoints:project.tags.filter(tag=>!sceneTags.includes(tag)),scenes:[],rhythmId:project.rhythmId,
           variantIndex:project.variantIndex,storeName:project.storeName?.trim()||undefined,
-          season:project.creative?.filmSettings?.season||project.season,shopType:project.shopType,
+          season:project.creative?.filmSettings?.season||project.season,shopType:project.shopType,storePromo:project.storePromo?.trim()||undefined,
           ...(festive?{festival:project.festival,festivalDate:project.festivalDate,festivalYear:project.festivalYear,temperature:project.temperature}:{})};
       }
       return {
@@ -1955,14 +2090,14 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     function renderVoiceButton(){
       const dirty=voiceIsDirty(),visible=dirty||state.voiceUpdating||state.voiceSuccess||Boolean(state.voiceMessage||state.mediaError);
       const label=state.voiceUpdating?'合成中…':state.voiceSuccess&&!dirty?'✓ 已更新':state.mediaError&&!dirty?'重新合成':'更新配音';
-      return `<button id="update-voice-button" type="button" onclick="updateVoiceover()" class="voice-update inline-flex items-center gap-1 min-h-[34px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold ${visible?'is-visible':''}" ${state.voiceUpdating||!state.voiceoverDraft.trim()?'disabled':''} ${visible?'':'tabindex="-1" aria-hidden="true"'}>${label}</button>`;
+      return `<button id="update-voice-button" type="button" onclick="updateVoiceover()" class="voice-update inline-flex items-center gap-1 min-h-[34px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold ${visible?'is-visible':''}" ${state.voiceUpdating||state.voiceRefreshing||!state.voiceoverDraft.trim()?'disabled':''} ${visible?'':'tabindex="-1" aria-hidden="true"'}>${label}</button>`;
     }
 
     function syncVoiceCard(project=state){
       if(state!==project||project.step!==4)return;
       syncVoicePresets(project);
       const card=document.getElementById('voiceover-card');card?.classList.toggle('is-loading',project.voiceUpdating||project.voiceRefreshing);
-      const regenerate=document.querySelector('[data-voice-regenerate]');if(regenerate){regenerate.disabled=project.voiceRefreshing||project.voiceUpdating;regenerate.querySelector('span').textContent=project.voiceRefreshing?'重写中…':'重新生成口播';regenerate.querySelector('svg').classList.toggle('animate-spin',project.voiceRefreshing)}
+      syncTalk();
       const slot=document.getElementById('voice-action-slot');if(slot){const t=document.createElement('template');t.innerHTML=renderVoiceButton();const next=t.content.firstElementChild,current=slot.firstElementChild;if(current){current.className=next.className;current.textContent=next.textContent;current.disabled=next.disabled;current.tabIndex=next.tabIndex;if(next.hasAttribute('aria-hidden'))current.setAttribute('aria-hidden','true');else current.removeAttribute('aria-hidden')}else slot.append(next)}
       const message=document.getElementById('voice-message');if(message)message.textContent=project.voiceMessage||project.mediaError;
       updateExportState(project);
@@ -2027,7 +2162,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
 
     async function updateVoiceover(project = state) {
       const text = project.voiceoverDraft.trim();
-      if (project.voiceUpdating || !text) return;
+      if (project.voiceUpdating || project.voiceRefreshing || !text) return;
       project.voiceUpdating = true;
       project.voiceSuccess = false;
       project.voiceMessage = '';
@@ -2236,7 +2371,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
                   </button>
                 </div>
               </div>
-              <div class="store-promo-field">${briefFields()}</div>
+              <div class="${state.briefVersion===3?'film-brief':'store-promo-field'}">${briefFields()}</div>
               ${state.briefVersion===3?'':`<section class="card-proof"><div class="brief-heading"><b>片尾信息预览</b><small id="proof-time">最后 ${activeRhythm.durations[2]} 秒</small></div>
                 <div id="proof-text">${cardText(pendingDetails())}</div>
               </section>`}
@@ -2453,6 +2588,7 @@ function openNarrationEditor(index=null, proposal=null, trigger=null){
   const project=state, creative=state.creative;
   const step=project.step;
   if(![2,4].includes(step)||!creative||project.voiceUpdating||project.voiceRefreshing||project.isGeneratingCreative)return;
+  stopTalkPreview();
   const currentText=()=>step===4?project.voiceoverDraft:creative.voiceover;
   const original=currentText();
   const lines=voiceActsFor(project,original)||['','',''];
@@ -2515,9 +2651,12 @@ function openNarrationEditor(index=null, proposal=null, trigger=null){
     if(project!==state||state.step!==step||creative!==state.creative||currentText()!==original||project.voiceUpdating||project.voiceRefreshing){
       closeEditor();showToast('口播已更新，请重新打开修改');return;
     }
+    stopTalkPreview();
+    rememberTake(currentTake(project),{text,acts,angle:'manual'});
     creative.voiceoverActs=acts;
     project.voiceMessage='';
     editVoiceover(text);
+    syncTalk();
     closeEditor();
   };
   draft();
@@ -2545,6 +2684,10 @@ function enterPreview(){
       activeVideo?.play().catch(()=>{});
     }
 
+    function eventSampleNote(){
+      if(state.rhythmId!=='festive'||!state.festival||state.festival==='圣诞')return '';
+      return `<small class="event-reference">当前为圣诞样片，「${escapeHtml(festivalName(state.festival))}」仅演示排版。</small>`;
+    }
     function renderDirectorCard(clip, index) {
       const ref=demoBoard(index);
       const act=directorTimeline()[index];
@@ -2553,9 +2696,9 @@ function enterPreview(){
       return `<article id="director-card-${index}" class="act-linked director-card ${creativeDiff()?.shots[index]?'updated-shot':''}"  data-act="${index}"
         onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
         onfocusin="setDirectorHover(${index})" onfocusout="setDirectorHover(null)">
-        <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.stage_title || clip.role)}</span></h3>
+        <h3>镜头 ${index+1}<span class="num">${duration}s</span><span>${escapeHtml(clip.role || clip.stage_title)}</span></h3>
         ${!imageGenerationEnabled&&index===2&&state.briefVersion===3?endingFrame(boardReference(2,true).images[0],'样片 · 片尾预览'):imageGenerationEnabled?`<div id="board-panel-${index}">${boardPanel(index)}</div>`:`<div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>`}
-        ${renderDirectorDetails(clip,index)}
+        ${index===2&&state.briefVersion===3?`<div class="ending-details">${endingSummary(pendingDetails())}${renderDirectorDetails(clip,index)}</div>`:renderDirectorDetails(clip,index)}
         <div class="line-slot"><button type="button" class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}" onclick="openNarrationEditor(${index},null,this)" aria-expanded="false">
           <span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span>
           <span class="line-copy" data-line="${index}">${escapeHtml(line)}</span>
@@ -2574,7 +2717,7 @@ function enterPreview(){
         <div class="line-slot"><button type="button" class="act-linked director-voice-act text-left" data-act="${index}" onclick="openNarrationEditor(${index},null,this)" aria-expanded="false"
           onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
           onfocus="setDirectorHover(${index})" onblur="setDirectorHover(null)">
-          <span class="num">${act.start}–${act.end}s</span> <small class="text-blue-700">点击修改</small><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
+          <span class="num">${act.start}–${act.end}s</span> <small class="talk-pen" aria-hidden="true">${talkIcon("M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4")}</small><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
         </button></div>`).join('')}</div>`;
     }
 
@@ -2664,17 +2807,32 @@ function enterPreview(){
       });
     }
 
+    function templateChoices(first=false,busy=false){
+      const options=[
+        ['visual-impact','pearl_milk_tea-0','冲杯特写 · 举杯'],
+        ['pain-point','coconut_latte-2','午后小憩 · 碰杯'],
+        ['vibe-visit','rose_cinema-2','逆光慢镜 · 独处'],
+        ['festive','xmas-0','节日布景 · 限定']
+      ];
+      return `<div class="switch-options" role="group" aria-label="选择拍摄模板">
+          ${options.map(([id,image,desc])=>{
+            const active=state.briefVersion===3&&state.rhythmId===id;
+            const name=RHYTHM_TEMPLATES.find(t=>t.id===id).name;
+            return `<button type="button" data-${first?'purpose':'rhythm'}="${id}" aria-pressed="${active}" ${busy?'disabled':''}
+              onclick="${first?'selectSampleTemplate(this.dataset.purpose)':'switchRhythmInStep2(this.dataset.rhythm)'}" >
+              <img src="assets/scenes/board-${image}-0.jpg" alt="">
+              <span><strong>${name}</strong><small>${desc}</small></span>
+              ${state.switchingTo===id?'<i class="loading-ring"></i>':'<i class="chosen" aria-hidden="true"></i>'}
+            </button>`;
+          }).join('')}
+        </div>`;
+    }
+
     function rhythmSwitcher(){
       const busy=state.isGeneratingCreative||state.voiceRefreshing;
       const target=RHYTHM_TEMPLATES.find(t=>t.id===state.switchingTo);
-      const metadata=state.briefVersion===3?filmLabel(state):'上一版 · '+getRhythm(state.rhythmId).name;
+      const metadata=state.briefVersion===3?'':'上一版 · '+getRhythm(state.rhythmId).name;
       const prior=previousTemplate.get(state);
-      const options=[
-        ['visual-impact','pearl_milk_tea-0','冲杯特写 · 举杯'],
-        ['pain-point','coconut_latte-2','校园日常 · 好友碰杯'],
-        ['vibe-visit','rose_cinema-2','逆光慢镜 · 独处'],
-        ['festive','xmas-0','节日布景 · 限定饮品']
-      ];
       return `<div class="switch-panel">
         <div class="switch-heading">
           <h3 id="switch-title">拍摄模板</h3>
@@ -2682,18 +2840,7 @@ function enterPreview(){
           ${state.briefVersion===2?'<button type="button" class="purpose-change" onclick="goToStep(1)">编辑原稿信息</button>':''}
           ${prior&&!prior.deleted&&!creativeHistory.has(state)?`<button type="button" class="undo-template" onclick="undoTemplate()" ${busy?'disabled':''}>撤回切换<span> · ${getRhythm(prior.rhythmId,prior).name}</span></button>`:''}
         </div>
-        <div class="switch-options" role="group" aria-labelledby="switch-title">
-          ${options.map(([id,image,desc])=>{
-            const active=state.briefVersion===3&&state.rhythmId===id;
-            const name=RHYTHM_TEMPLATES.find(t=>t.id===id).name;
-            return `<button type="button" data-rhythm="${id}" aria-pressed="${active}" ${busy?'disabled':''}
-              onclick="switchRhythmInStep2(this.dataset.rhythm)">
-              <img src="assets/scenes/board-${image}-0.jpg" alt="">
-              <span><strong>${name}</strong><small>${desc}</small></span>
-              ${state.switchingTo===id?'<i class="loading-ring"></i>':active?'<i class="chosen"></i>' :''}
-            </button>`;
-          }).join('')}
-        </div>
+        ${templateChoices(false,busy)}
         ${state.rhythmId==='festive'?festivalOptions(busy):''}
       </div>`;
     }
@@ -2733,37 +2880,19 @@ function enterPreview(){
             ${dir.clips.map((clip, idx) => renderDirectorCard(clip, idx)).join('')}
           </div>
 
-          <!-- 独立整片口播卡片 -->
-          <div class="bg-white rounded-[20px] border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.04)] p-6 ${state.isRefreshingVoiceover ? 'is-shimmer' : ''}">
-            <div class="flex items-center justify-between gap-3 mb-3.5 flex-wrap">
-              <div class="flex items-center gap-2.5 flex-wrap">
-                <h3 class="text-base font-bold text-slate-900">整片口播文案</h3>
-                <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-medium">基于当前整体思路生成</span>
-              </div>
-              <button type="button" onclick="regenerateVoiceoverOnly()" ${state.isRefreshingVoiceover ? 'disabled' : ''} class="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-xs font-semibold text-slate-700 active:scale-[0.97] transition">
-                <svg class="w-3.5 h-3.5 ${state.isRefreshingVoiceover ? 'animate-spin' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
-                </svg>
-                <span>${state.isRefreshingVoiceover ? '重写中…' : '重新生成口播'}</span>
-              </button>
-            </div>
-
+          <section class="talk-panel" id="voiceover-card" aria-label="口播改写">
+            ${talkControls()}
             ${renderNarrationActs()}
-            <button id="step2-voiceover" class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">修改整片口播</button>
-
-            <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
-              <span class="text-xs text-slate-500">可直接点击镜头里的台词修改</span>
-              <span id="step2-vo-counter" class="num text-[13px] font-semibold inline-flex items-center gap-1.5 ${stats.isOver ? 'text-[#D97706]' : 'text-emerald-600'}">
-                <span>${stats.chars}字 · 约${stats.sec}秒</span>
-                ${stats.isOver ? '<span>· 略超 15 秒，建议精简几个字</span>' : ''}
-              </span>
+            <div class="talk-bottom">
+              <span id="step2-vo-counter" class="num">${stats.chars} 字 · 约 ${stats.sec} 秒${stats.isOver?' · 略超 15 秒':''}</span>
+              <button type="button" data-talk-listen title="使用本机中文语音试听，实际配音以成片为准" onclick="previewTalk(this)">试听口播</button>
+              <button id="step2-voiceover" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">手动修改</button>
             </div>
-          </div>
-
+          </section>
           <p id="shooting-summary" class="mt-6 text-sm text-slate-600">${shootingSummary()}</p>
           <div class="mt-6 flex items-center justify-between gap-3">
             <button type="button" onclick="goToStep(1)" class="min-h-[42px] px-4 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-sm font-semibold text-slate-700 active:scale-[0.97] transition">← 返回修改</button>
-            <button type="button" onclick="startGeneration()" ${state.isGeneratingCreative||state.voiceRefreshing?'disabled':''} class="min-h-[44px] px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-[14.5px] font-semibold shadow-[0_6px_18px_rgba(37,99,235,0.24)] active:scale-[0.97] transition">演示生成流程 →</button>
+            <button type="button" data-start-shoot onclick="startGeneration()" ${state.isGeneratingCreative||state.voiceRefreshing?'disabled':''} class="min-h-[44px] px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-[14.5px] font-semibold shadow-[0_6px_18px_rgba(37,99,235,0.24)] active:scale-[0.97] transition">演示生成流程 →</button>
           </div>
         </div>
       `;
@@ -2896,16 +3025,8 @@ function enterPreview(){
 
               <!-- 整片口播与配乐 -->
               <div id="voiceover-card" class="bg-white rounded-[20px] border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.04)] p-5 sm:p-6">
-                <div class="flex items-center justify-between gap-3 mb-3.5 flex-wrap">
-                  <h3 class="text-base font-bold text-slate-900">整片口播与配乐</h3>
-                  <button type="button" data-voice-regenerate onclick="regenerateVoiceoverInStep4()" ${state.isRefreshingVoiceover ? 'disabled' : ''} class="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl bg-white border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 text-xs font-semibold text-slate-700 active:scale-95 transition">
-                    <svg class="w-3.5 h-3.5 ${state.isRefreshingVoiceover ? 'animate-spin' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
-                    </svg>
-                    <span>${state.isRefreshingVoiceover ? '生成中…' : '重新生成口播'}</span>
-                  </button>
-                </div>
-
+                ${talkControls()}
+                <h4 class="talk-sound-label">配音音色</h4>
                 ${renderVoicePresets()}
                 ${renderNarrationActs()}
             <button class="edit-all-lines" type="button" aria-haspopup="dialog" onclick="openNarrationEditor()">编辑整片口播</button>
@@ -3451,6 +3572,7 @@ function enterPreview(){
     }
 
     function render() {
+      stopTalkPreview();
       disposeHome?.();
       stopBgmPreview();
       samplePlayer?.stop();
@@ -3785,7 +3907,7 @@ function enterPreview(){
             <input id="set-store-name" type="text" value="${escapeHtml(state.settings.storeName)}" placeholder="如：学堂路转角咖啡" class="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none text-sm text-slate-900 transition" />
           </div>
           <div class="film-settings">
-            ${[['season','人物服装',[['auto','跟随月份'],['summer','春夏装'],['autumn_winter','秋冬装']]],['shopType','门店类型',[['general','普通门店'],['campus','校园店']]]].map(([key,title,options])=>
+            ${[['season','人物服装',[['auto','跟随月份'],['summer','春夏装'],['autumn_winter','秋冬装']]],['shopType','门店类型',SHOP_TYPES]].map(([key,title,options])=>
               `<label>${title}<select id="set-${key}">${options.map(([id,text])=>`<option value="${id}" ${preferences[key]===id?'selected':''}>${text}</option>`).join('')}</select></label>`).join('')}
           </div>
           <div>
@@ -3980,13 +4102,16 @@ function enterPreview(){
       const defaults={season:'auto',shopType:'general',storeName:'',voiceStyle:'friendly',defaultBgm:'guitar',voiceDefaultsVersion:3};
       try{
         const saved=JSON.parse(localStorage.getItem('xd_preview_v1_settings_v5')||'{}');
-        const next={...defaults,...saved};if(next.storeName==='校园小店'&&!saved.confirmedShop)next.storeName='';
+        const next={...defaults,...saved};next.shopType=normalizeShopType(next.shopType);if(next.storeName==='校园小店'&&!saved.confirmedShop)next.storeName='';
         if(saved.voiceDefaultsVersion!==3){next.voiceStyle=voicePresetId(saved.voiceStyle);next.voiceDefaultsVersion=3;localStorage.setItem('xd_preview_v1_settings_v5',JSON.stringify(next))}
         if(!VOICE_STYLES.some(voice=>voice.id===next.voiceStyle))next.voiceStyle='friendly';
         return next;
       }catch{return defaults}
     }
-    function getRhythm(id,project=state){const list=project.step&&project.briefVersion===2?STILL_TEMPLATES:RHYTHM_TEMPLATES;return list.find(item=>item.id===id)||list[0]}
+    function getRhythm(id,project=state){const list=project.step&&project.briefVersion===2?STILL_TEMPLATES:RHYTHM_TEMPLATES;const match=list.find(item=>item.id===id)||list[0];
+      if(id==='festive'&&(project.temperature==='cold'||/冰|冷萃|冷泡|iced|cold/i.test(project.productName||'')))
+        return {...match,roles:['节日开场','串灯与水珠','人物小啜']};
+      return match}
 
     function getBgm(value){return findBgm(value)||BGM_TRACKS[1]}
 
@@ -4014,7 +4139,7 @@ function enterPreview(){
 
     function getCurrentDirection(){
       const rhythm=getRhythm(state.rhythmId),creative=state.creative;
-      return {...creative,clips:(creative?.clips||[]).map((shot,index)=>({...shot,index,desc:shot.summary || '画面摘要待确认',role:shot.stage_title || rhythm.roles[index],type:rhythm.sceneTypes[index]}))};
+      return {...creative,clips:(creative?.clips||[]).map((shot,index)=>({...shot,index,desc:shot.summary || '画面摘要待确认',role:state.briefVersion===3?rhythm.roles[index]:shot.stage_title || rhythm.roles[index],type:rhythm.sceneTypes[index]}))};
     }
 
     function countVoiceoverStats(text){const chars=voiceLength(text||'');const sec=Math.ceil(chars/3.3*10)/10;return {chars,sec,isOver:sec>15}}
@@ -4087,12 +4212,13 @@ function enterPreview(){
     function festivalOptions(busy){
       const cold=/冰|冷萃|冷泡|iced|cold/i.test(state.productName);
       const list=FestivalCalendar.choices(state.shopType);
-      const names={'冬至大寒':'冬至 / 大寒','元旦跨年':'元旦 / 跨年'};
+      if(!list.includes(state.festival))list.unshift(state.festival);
       return `<div class="season-editor" id="festival-options">
-        <label>节日<select name="festival" ${busy?'disabled':''} onchange="changeFestival(this)">
-          ${list.map(f=>`<option value="${f}" ${state.festival===f?'selected':''}>${names[f]||f}</option>`).join('')}</select></label>
-        <label>饮品<select name="temperature" ${busy?'disabled':''} onchange="changeFestival(this)">
-          ${[['auto',cold?'自动 · 冰饮':'自动 · 热饮'],['hot','热饮'],['cold','冰饮']].map(([v,text])=>`<option value="${v}" ${v===state.temperature?'selected':''} ${cold&&v==='hot'?'disabled':''}>${text}</option>`).join('')}</select></label>
+        <label>节日 / 活动<select name="festival" ${busy?'disabled':''} onchange="changeFestival(this)">
+          ${list.map(f=>`<option value="${escapeHtml(f)}" ${state.festival===f?'selected':''}>${escapeHtml(festivalName(f))}</option>`).join('')}</select></label>
+        <button type="button" class="custom-event" onclick="customFestival()" ${busy?'disabled':''}>${FestivalCalendar.known(state.festival)?'＋ 自定义':'编辑活动'}</button>
+        <label>饮品温度<select name="temperature" ${busy?'disabled':''} onchange="changeFestival(this)">
+          ${[['auto','自动识别'],['hot','热饮'],['cold','冰饮']].map(([v,text])=>`<option value="${v}" ${v===state.temperature?'selected':''} ${cold&&v==='hot'?'disabled':''}>${text}</option>`).join('')}</select></label>
         <small>调整后更新画面和口播</small>
       </div>`;
     }
@@ -4107,7 +4233,7 @@ function enterPreview(){
       const next=copyBrief(state);
       Object.assign(next,settings,{briefVersion:3,rhythmId:id,step:2});
       if(id==='festive'){
-        if(!FestivalCalendar.choices(next.shopType).includes(next.festival))Object.assign(next,FestivalCalendar.pick(next.shopType));
+        if(!next.festival)Object.assign(next,FestivalCalendar.pick(next.shopType));
         if(next.temperature==='hot'&&/冰|冷萃|冷泡|iced|cold/i.test(next.productName))next.temperature='auto';
       }
       applyRhythmAudioDefaults(next);
@@ -4132,16 +4258,17 @@ function enterPreview(){
       const source=!state.productImageUrl?'仅用文字':state.selectedPresetId?'示例商品图':state.imagePolish?.status==='ready'&&!state.imagePolish.isMock?'AI 润色图':state.imageSource==='upload'?'上传实拍图':'原片参考图';
       return `本次拍摄 · ${boardPlanLabel(state,source)} · 新拍 ${3-reuse-waiting} 镜 · 复用 ${reuse} 镜${waiting?' · 查询已有任务 '+waiting+' 镜':''}`;
     }
-    function startGeneration(){
+    async function startGeneration(){
+      if(state.voiceRefreshing)return;
+      if(document.querySelector('.line-editor'))return showToast('请先保存或取消正在修改的台词');
       if(state.briefVersion===3){
         const issue=endingIssue(pendingDetails());
         if(issue){
-          const edit=document.getElementById('ending-edit');
-          if(edit?.hidden)expandEnding(document.querySelector('[aria-controls="ending-edit"]'));
-          (document.getElementById('store-name')?.value?.trim()?document.getElementById('festival-date'):document.getElementById('store-name'))?.focus();
+          openEndingEditor();
           return showToast(issue);
         }
-        if(state.pendingCard)return updatePromo(state);
+        if(!await endingFits())return;
+        if(state.pendingCard||state.pendingPromo!=null)return updatePromo(state);
         rememberStore(state);
       }
       if(state.imageQuality?.status==='reject'&&state.imageSource==='upload'){
@@ -4203,7 +4330,7 @@ function enterPreview(){
       if(!confirm('原任务保留在草稿箱。副本会沿用已完成镜头，未完成的镜头会重新加载样片。'))return;
       const source=state;
       const copy=createInitialState();
-      for(const key of ['briefVersion','endModes','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
+      for(const key of ['briefVersion','endModes','endLayout','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
         copy[key]=structuredClone(source[key]);
       copy.player.bgm=source.player.bgm;
       copy.step=step;copy.maxStep=2;
@@ -4236,32 +4363,136 @@ function enterPreview(){
 
     function voiceActsFor(project,text){return project.creative?.voiceoverActs?.join('')===text?project.creative.voiceoverActs:splitVoiceActs(text,directorTimeline(project).map(act=>act.duration))}
 
-    async function regenerateVoiceoverOnly(){
+    const TALK_ANGLES=[
+      ['fun','有趣一点','M4 13a8 8 0 1 0 16 0 8 8 0 1 0-16 0M9 11h.1M14 11h2M9 15q3 4 6 0'],
+      ['relatable','更有共鸣','M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5z'],
+      ['recommend','自然推荐','M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM17 9h1a3 3 0 0 1 0 6h-1M8 3v2m5-2v2'],
+      ['story','有故事感','M12 6Q7 3 3 5v14q4-2 9 1 5-3 9-1V5q-4-2-9 1v14']
+    ];
+    function talkIcon(path){
+      return `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+    }
+    function takeText(p){return p.step===4?p.voiceoverDraft:p.creative.voiceover}
+    function currentTake(p){
+      const text=takeText(p);
+      return {text,acts:voiceActsFor(p,text),angle:p.creative.talkAngle||'auto'};
+    }
+    function talkControls(){
+      const {takeHistory=[],takeCursor=0,talkAngle}=state.creative;
+      const busy=state.voiceRefreshing||state.voiceUpdating||state.isGeneratingCreative;
+      const lock=busy?'disabled':'';
+      const angle=state.pendingAngle||talkAngle;
+      const versions=takeHistory.length>1;
+      const hint=state.voiceRefreshing?'正在换个说法，保留原分镜…':
+        state.step===4&&voiceIsDirty()?'演示版仅更新文案，样片原声不变':
+        '预设文案 · 样片原声不变';
+      return `<div class="talk-controls" aria-busy="${!!state.voiceRefreshing}">
+        <div class="talk-top">
+          <h3>整片口播</h3>
+          <span class="talk-hint" role="status">${hint}</span>
+          <button class="talk-change" data-voice-regenerate type="button" onclick="regenerateVoiceoverOnly()" ${lock}>
+            ${talkIcon('M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 15 1M4 14a8 8 0 0 0 15 1')}<span>${state.voiceRefreshing?'改写中…':'换个说法'}</span>
+          </button>
+        </div>
+        <div class="talk-tools">
+          ${state.briefVersion===3?`<div class="talk-angles" role="group" aria-label="选择一个方向直接改写口播">${TALK_ANGLES.map(([id,label,path])=>
+            `<button type="button" data-angle="${id}" aria-pressed="${angle===id}" onclick="regenerateVoiceoverOnly(this.dataset.angle)" ${lock}>${talkIcon(path)}${label}</button>`).join('')}</div>`:''}
+          ${versions?`<div class="take-nav">
+            <button type="button" data-take="-1" onclick="moveTake(-1)" ${takeCursor>0?lock:'disabled'}>${talkIcon('M15 5l-7 7 7 7')}上一版</button>
+            <span aria-live="polite" class="num">${takeCursor+1} / ${takeHistory.length}</span>
+            <button type="button" data-take="1" onclick="moveTake(1)" ${takeCursor<takeHistory.length-1?lock:'disabled'}>下一版${talkIcon('M9 5l7 7-7 7')}</button>
+          </div>`:''}
+        </div>
+      </div>`;
+    }
+    function syncTalk(){
+      const slot=document.querySelector('.talk-controls');
+      if(!slot||!state.creative)return;
+      slot.outerHTML=talkControls();
+      const shoot=document.querySelector('[data-start-shoot]');
+      if(shoot)shoot.disabled=state.isGeneratingCreative||state.voiceRefreshing;
+    }
+    function rememberTake(before,after){
+      const c=state.creative;
+      // Keep other branches accessible, but Undo must always return to the text just seen.
+      const older=(c.takeHistory||[]).filter(t=>t.text!==before.text&&t.text!==after.text);
+      c.takeHistory=[...older,before,after].slice(-16);
+      c.takeCursor=c.takeHistory.length-1;
+      c.talkAngle=after.angle;
+    }
+    function applyTake(take){
+      stopTalkPreview();
+      state.creative.voiceoverActs=take.acts;
+      state.creative.talkAngle=take.angle;
+      state.voiceMessage='';
+      editVoiceover(take.text);
+      syncTalk();
+    }
+    function moveTake(delta){
+      if(state.voiceRefreshing||state.voiceUpdating||state.isGeneratingCreative)return;
+      if(document.querySelector('.line-editor'))return showToast('请先保存或取消正在修改的台词');
+      const c=state.creative,next=c.takeCursor+delta;
+      if(!c.takeHistory?.[next])return;
+      c.takeCursor=next;
+      applyTake(c.takeHistory[next]);
+      document.querySelector('[data-take="'+delta+'"]:enabled')?.focus({preventScroll:true});
+    }
+    let talkPreview=null;
+    function stopTalkPreview(){
+      if(!talkPreview)return;
+      talkPreview=null;
+      window.speechSynthesis.cancel();
+      const btn=document.querySelector('[data-talk-listen]');
+      if(btn)btn.textContent='试听口播';
+    }
+    function previewTalk(button){
+      if(talkPreview)return stopTalkPreview();
+      if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return showToast('当前浏览器不支持朗读');
+      const utterance=new SpeechSynthesisUtterance(takeText(state));
+      utterance.lang='zh-CN';
+      utterance.onend=utterance.onerror=e=>{
+        if(talkPreview!==utterance)return;
+        talkPreview=null;
+        button.textContent='试听口播';
+        if(e.type==='error')showToast('系统朗读暂不可用，请检查中文语音设置');
+      };
+      talkPreview=utterance;
+      button.textContent='停止试听';
+      window.speechSynthesis.speak(utterance);
+    }
+    async function regenerateVoiceoverOnly(angle='auto'){
       const editing=document.querySelector('.line-editor textarea');
       if(editing){editing.focus();showToast('请先保存或取消正在修改的台词');return}
-      const project=state;if(project.voiceRefreshing||project.isGeneratingCreative)return;
-      const previousText=project.voiceoverDraft,step=project.step;
-      let proposal;
-      project.voiceMessage='';project.voiceRefreshing=true;if(project.step===2)render();else syncVoiceCard(project);
+      const project=state,creative=project.creative,step=project.step;
+      if(!creative||![2,4].includes(step)||project.voiceRefreshing||project.voiceUpdating||project.isGeneratingCreative)return;
+      stopTalkPreview();
+      const before=currentTake(project),revision=project.briefRevision;
+      const recentVoices=[...new Set([before.text,...(creative.takeHistory||[]).map(t=>t.text).reverse()])].slice(0,8);
+      const current=()=>state===project&&project.step===step&&creative===project.creative&&project.briefRevision===revision&&takeText(project)===before.text;
+      project.voiceMessage='';project.pendingAngle=angle;project.voiceRefreshing=true;
+      syncTalk();syncVoiceCard(project);
       try{
-        const revision=project.briefRevision;
-        const result=await demoData('/voiceover',{...creativeParams(project),creativeTitle:project.creative.title,summary:project.creative.summary,clips:project.creative.clips.map(clip=>({sceneDesc:clip.sceneDesc}))});
-        if(project.briefRevision!==revision)return;
-        if(project.voiceoverDraft!==previousText){notifyProject(project,'口播已手动修改，保留你的新文案');return}
-        if(state!==project||project.step!==step)return;
-        if(!result.voiceover?.trim()||result.voiceover.trim()===previousText.trim()){
-          notifyProject(project,'没有生成不同的口播，已保留原稿');return;
+        const result=await demoData('/voiceover',{...creativeParams(project),voiceAngle:angle,recentVoices,
+          creativeTitle:creative.title,summary:creative.summary,clips:creative.clips.map(clip=>({sceneDesc:clip.sceneDesc}))});
+        if(!current())return;
+        const acts=result.voiceoverActs,text=result.voiceover?.trim();
+        if(!text||acts?.length!==3||acts.join('')!==text||text===before.text||(!result.recycled&&recentVoices.includes(text))){
+          notifyProject(project,'这一版和之前太像了，保留原稿。试试另一个方向');return;
         }
-        proposal=result;
-      }catch(error){project.voiceMessage=error.message;notifyProject(project,error.message)}
+        const after={text,acts,angle:result.voiceAngle||angle};
+        rememberTake(before,after);
+        applyTake(after);
+        if(result.recycled)notifyProject(project,'这个方向的预设已看完，正在循环展示');
+      }catch(error){if(current())notifyProject(project,error.message||'改写失败，已保留原稿')}
       finally{
-        project.voiceRefreshing=false;
-        if(state===project&&project.step===2)render();else syncVoiceCard(project);
+        project.voiceRefreshing=false;project.pendingAngle=null;
+        if(state===project&&project.step===step){
+          syncTalk();syncVoiceCard(project);
+          const selector=angle==='auto'?'[data-voice-regenerate]':'[data-angle="'+angle+'"]';
+          document.querySelector(selector)?.focus({preventScroll:true});
+        }
       }
-      if(proposal)openNarrationEditor(null,proposal);
     }
-
-    function regenerateVoiceoverInStep4(){return regenerateVoiceoverOnly()}
 
     function syncSellingTags(){
       const slot=document.getElementById('selling-tag-group');if(!slot)return;const template=document.createElement('template');template.innerHTML=renderStep1();slot.replaceWith(template.content.querySelector('#selling-tag-group'));
@@ -4371,12 +4602,19 @@ document.addEventListener('DOMContentLoaded',async()=>{
       try {
         const response=await fetch('assets/v1/products.json?v=presets-xmas2', {cache:'no-store'});if(!response.ok)throw Error();PRODUCTS=await response.json();
         const rhythms=['visual-impact','pain-point','pain-point','vibe-visit','visual-impact','festive'],bgms=['funky','guitar','lofi','jazz','funky','christmas'];
-        const samples=['新品上了，珍珠奶茶。焦糖脆，奶油滑，珍珠超有嚼劲，搅匀一口封神。南门转角咖啡，今天开卖。','饭后想喝点什么？千目抹茶微苦衬着奶香，清甜不糊嘴。饭后来一杯，南门转角咖啡就在附近。','早八路上，想喝点什么？生椰拿铁，椰奶香里透着咖啡味。早八来一杯，南门转角咖啡就在附近。','元旦，第二杯半价。玫瑰拿铁，花香和奶香交织。南门转角咖啡，1 月 1 日至 3 日。','新品上了，美式咖啡。冰块轻轻晃，咖啡微苦，回味里带一点甜。南门转角咖啡，今天开卖。','下雪的平安夜，来杯热的。太妃糖混着烘烤榛果。圣诞快乐，给自己留一杯暖。'];
+        const samples=[
+          '这杯，先别搅。尝一口上面的焦糖碎和奶油，再把吸管插到底。这口，才轮到珍珠。',
+          '同一行字，看了三遍。我点了杯千目抹茶。来，先跟你碰个杯。',
+          '下午三点，谁先坐不住了？椰奶和咖啡，倒是先碰了头。你看，对面也举杯了。',
+          '阳光挪了半张桌子。玫瑰落在奶泡上。这个下午，什么安排都没有。真好。',
+          '咖啡还在打转。杯里的冰块先碰了个杯。这口美式，到我了。',
+          '今年圣诞，礼物装错地方了。太妃糖、榛果，全装进拿铁里了。这份不用拆，趁热喝。'
+        ];
         PRESET_VIDEOS.push(...PRODUCTS.map((p,i)=>({...p,poster:p.imageUrl,rhythmId:rhythms[i],bgmId:bgms[i],sampleVoiceover:samples[i]})));
       } catch {showToast('商品图未加载，请刷新页面重试')}
 
       try{SAMPLE_TEMPLATES=await demoData('/samples')}catch{showToast('样片暂未加载，可继续创作')}
-      document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!classicLayout())stopSamplePreview();else if(state.step===0)leaveHomeSample();else samplePlayer?.stop()}else if(state.step===0||state.step===1)syncSamplePlayers()});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTalkPreview();if(!classicLayout())stopSamplePreview();else if(state.step===0)leaveHomeSample();else samplePlayer?.stop()}else if(state.step===0||state.step===1)syncSamplePlayers()});
       document.addEventListener('click',closeAccountPopover);
       document.addEventListener('keydown',e=>{
         const modal=document.querySelector('[role=dialog].is-open');
@@ -4433,7 +4671,7 @@ function openMatchaFilm(){
  dlg.className='matcha-film';
  dlg.innerHTML=`<button class="close-film" aria-label="关闭" autofocus>×</button>
  <video src="static/samples/matcha.mp4?v=7c1f1799" playsinline controls autoplay></video>
- <button class="film-cta">用视觉暴击流拍我的饮品 →</button>`;
+ <button class="film-cta">用新品招牌拍我的饮品 →</button>`;
  document.body.append(dlg);dlg.showModal();
  dlg.querySelector('.close-film').onclick=()=>dlg.close();
  dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
@@ -4498,6 +4736,7 @@ function editPromo(){
   field?.scrollIntoView({block:'center'});
 }
 function syncPromoActions(){
+  if(state.step===1&&state.briefVersion===3)syncEnding();
   const preview=document.getElementById('proof-text');
   if(preview){
     preview.innerHTML=cardText(pendingDetails());
@@ -4535,16 +4774,18 @@ function updatePromo(project){
   const next={...project,...project.pendingCard,storePromo:value};
   if(completed&&(project.mediaError||voiceIsDirty(project)||project.creative.clips.some(clip=>clip.pendingVisualEdit)))return showToast('请先返回预览页处理尚未合成的修改');
   if(value===project.storePromo&&!project.pendingCard)return discardPromo();
-  const syncVoice=project.briefVersion!==3&&(project.storeName!==next.storeName||project.storePromo!==value);
+  const syncVoice=project.storeName!==next.storeName||project.storePromo!==value;
+  const proof=project.briefVersion===3&&document.querySelector('#brief-fields .ending-preview-link .ending-frame,.ending-strip .ending-frame');
   const dialog=recoveryDialog('核对片尾信息',`
-    <div class="dialog-proof">${cardText(next)}</div>
+    ${proof?`<div class="confirm-ending"><small>${endingStatus(proof,next)}</small></div>`:`<div class="dialog-proof">${cardText(next)}</div>`}
     ${syncVoice?`<p class="original-voice">原口播 · ${escapeHtml(project.voiceoverDraft||project.creative.voiceover)}</p>
       <fieldset class="sync-choices"><legend>店名或活动已修改，请选择更新范围</legend>
       <label><input type="radio" name="sync" id="sync-voice"> 同步口播、字幕和发布文案<small>会替换手动修改的内容，保留三个镜头</small></label>
-      <label><input type="radio" name="sync" id="keep-voice"> 仅更新片尾信息<small>保留原口播、字幕和文案，请核对旧店名或优惠</small></label></fieldset>`
+      <label><input type="radio" name="sync" id="keep-voice"> 仅更新门店与片尾信息<small>保留原口播、字幕和文案，请核对旧店名或优惠</small></label></fieldset>`
       :'<p>仅更新片尾信息，保留原镜头、口播和字幕。</p>'}
     <p role="status">${completed?'更新失败仍可下载原片。':'更新失败保留原稿。'}</p>
     <footer><button type="button">继续编辑</button><button type="button" class="primary">确认更新</button></footer>`);
+  if(proof)dialog.querySelector('.confirm-ending').prepend(proof.cloneNode(true));
   const status=dialog.querySelector('[role=status]');
   const [cancel,submit]=dialog.querySelectorAll('footer button');
   cancel.onclick=()=>dialog.close();
@@ -4591,7 +4832,10 @@ async function updateCardOnly(project,next,signal,progress){
     if(!response.ok)throw Error('无法预览新版本');
   }
   if(signal.aborted||state!==project||revision!==project.briefRevision)throw Error('资料已变化，请重新确认');
-  if(project.storeName!==next.storeName||project.storePromo!==next.storePromo||project.festivalDate!==next.festivalDate)project.copyNeedsReview=true;
+  if(project.storeName!==next.storeName||project.storePromo!==next.storePromo||project.festivalDate!==next.festivalDate){
+    project.copyNeedsReview=true;
+    Object.assign(project.creative,{takeHistory:[],takeCursor:0,talkAngle:'auto'});
+  }
   if(project.creative?.filmSettings)project.creative.filmSettings.festivalDate=next.festivalDate;
   Object.assign(project,next.pendingCard,{storePromo:next.storePromo,pendingPromo:null,pendingCard:null,
     composition,step:composition?4:2,briefRevision:revision+1});
@@ -4607,7 +4851,7 @@ async function stagePromo(project,value,signal,progress,next=project){
   };
   current();
   progress('正在更新口播…');
-  const params={...creativeParams(next),storePromo:value||undefined};
+  const params={...creativeParams(next),storePromo:value||undefined,voiceAngle:value&&next.rhythmId!=='vibe-visit'?'recommend':'auto'};
   const {voiceover,voiceoverActs}=await demoData('/voiceover',{...params,creativeTitle:original.title,summary:original.summary,
     clips:original.clips.map(({sceneDesc})=>({sceneDesc}))},signal);
   current();
@@ -4617,7 +4861,7 @@ async function stagePromo(project,value,signal,progress,next=project){
     rhythmId:project.rhythmId,voiceover,storePromo:params.storePromo},signal);
   current();
   const text={title:'',body:copy.body,tags:copy.tags.join(' ')};
-  const creative={...original,voiceover,voiceoverActs,socialCopy:{xhs:{...text},douyin:{...text}}};
+  const creative={...original,takeHistory:[],takeCursor:0,talkAngle:'auto',voiceover,voiceoverActs,socialCopy:{xhs:{...text},douyin:{...text}}};
   let voiceTrack=null,composition=null;
   if(project.composition){
     progress('正在更新配音和字幕…');
