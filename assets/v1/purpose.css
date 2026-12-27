@@ -397,7 +397,7 @@
 .end-layouts button>span:last-child{font-size:13px;line-height:1.5;padding:5px 0 1px;white-space:nowrap}
 .layout-crop{display:block;position:relative;aspect-ratio:1.67;overflow:hidden;border-radius:7px;background:linear-gradient(135deg,#6b7987,#2e2628)}
 .layout-art{position:absolute;inset:0}
-.end-layouts .layout-crop img{display:block;position:absolute;width:100%;height:auto;max-height:none;left:0;bottom:0;margin:0;border-radius:0;aspect-ratio:9/16;object-fit:cover}
+.end-layouts .layout-crop img{display:block;position:absolute;width:100%;height:auto;max-height:none;left:0;bottom:-35%;margin:0;border-radius:0;aspect-ratio:9/16;object-fit:cover}
 .end-layouts.compact{gap:4px;background:#edf2fa;border-radius:12px;margin:12px 0 0;padding:4px}
 .end-layouts.compact button{background:transparent;box-shadow:none;border:0;border-radius:9px;min-height:38px}
 .end-layouts.compact button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #1329451a}
@@ -426,6 +426,19 @@
  .ending-layout .ending-fields,#brief-fields .ending-review .ending-layout .ending-fields.shop-info,.ending-editor .ending-layout .ending-fields{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){.end-layouts button{transition:none}}
-/* Match the bow preview's crop and keep the other layouts in place. */
-.ending-frame>img,.ending-frame>video,.layout-crop>.backdrop{transform:translateY(var(--bow-offset,0%))}
-.end-layouts [data-layout=cinema] .layout-crop img{bottom:-35%}
+
+/* Move only the footage. The printed layer stays within the safe area. */
+.ending-frame>img,.ending-frame>video,.layout-crop>.backdrop{transform:translateY(var(--end-offset,0%))}
+.end-lift{display:inline-flex;align-items:center;gap:7px;cursor:pointer;margin-top:12px;color:#536784;font-size:13px}
+.end-lift input{width:15px;height:15px;margin:0;accent-color:#2354d7}
+.ending-zoom .zoom-warning:not(:empty){display:block;color:#af3b21;margin-top:5px}
+.ending-editor .ending-fields:has(#end-label) label:first-child{grid-column:auto}
+@container(min-width:511px){
+ #brief-fields .ending-review .ending-fields.shop-info:has(#end-label){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container(min-width:311px) and (max-width:510px){
+ #brief-fields .ending-review .ending-fields.shop-info:has(#end-label) label:first-child{grid-column:1/-1}
+}
+
+.ending-compare{font-size:13px;color:#2354d7;font-weight:600;white-space:nowrap}
+.ending-compare:hover{text-decoration:underline}

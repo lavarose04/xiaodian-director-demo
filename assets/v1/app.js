@@ -264,7 +264,7 @@ function bindSamplePreviews(){
     }
     function copyBrief(source){
       const copy=createInitialState();
-      for(const k of ['briefVersion','endModes','endLayout','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','suggestedTags','nameEdited','tagsEdited','storeName','price','pickup','productKind','scene','occasion','storePromo','alternatePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','imageAutofillApplied','isSampleImage'])
+      for(const k of ['briefVersion','endModes','endLayout','endLabel','endLift','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','suggestedTags','nameEdited','tagsEdited','storeName','price','pickup','productKind','scene','occasion','storePromo','alternatePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','imageAutofillApplied','isSampleImage'])
         if(k in source)copy[k]=structuredClone(source[k]);
       Object.assign(copy,source.pendingCard,{storePromo:source.pendingPromo??source.storePromo,step:1,maxStep:1,draftStarted:true});
       copy.shopType=normalizeShopType(source.shopType);
@@ -273,7 +273,8 @@ function bindSamplePreviews(){
     }
     function cardData(project){
       if(!endingOn(project)||(project.briefVersion!==3&&!project.storeName?.trim()))return undefined;
-      if(project.briefVersion===3)return {style:'light',layout:project.endLayout||'minimal',productName:project.productName.trim(),storeName:project.storeName?.trim()||'',
+      if(project.briefVersion===3)return {style:'light',layout:project.endLayout||'minimal',
+        lift:endingLift(project),endLabel:project.rhythmId==='festive'?'':project.endLabel?.trim()||'',productName:project.productName.trim(),storeName:project.storeName?.trim()||'',
         pickup:project.pickup?.trim()||'',price:project.rhythmId==='festive'?'':project.price?.trim()||'',
         festivalLabel:project.rhythmId==='festive'?[filmLabel(project),project.festivalDate?.trim()].filter(Boolean).join(' · '):''};
       const event=project.rhythmId==='vibe-visit';
@@ -477,7 +478,14 @@ const demoFilms={
 function demoName(p){
  return {'pain-point':'生椰拿铁','visual-impact':'千目抹茶','vibe-visit':'玫瑰拿铁','festive':'太妃糖榛果拿铁'}[p.rhythmId];
 }
-function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':demoName(p)==='玫瑰拿铁'?'?v=d66f7fe3':'')}
+function demoMovie(p){
+ const name=demoName(p);
+ if(name==='千目抹茶' && p.briefVersion===3 && endingOn(p)){
+   const layout=['minimal','paper','cinema'].includes(p.endLayout)?p.endLayout:'minimal';
+   return 'static/samples/matcha-'+layout+'.mp4?v=ending115';
+ }
+ return 'static/samples/'+demoFilms[name][0]+'.mp4'+(name==='千目抹茶'?'?v=7c1f1799':name==='玫瑰拿铁'?'?v=d66f7fe3':'');
+}
 const isDemoMovie=url=>/^static\/samples\/[a-z0-9_-]+\.mp4(?:\?v=[a-z0-9]+)?$/.test(url);
 let openingBoardExample=false;
 function openBoardExample(){
@@ -690,7 +698,7 @@ function demoStory(p){
 }
 let copyVariant=0;
 async function demoData(path,p){
- if(path==='/samples')return (await fetch('assets/v1/catalog.json?v=matcha-7c1f1799')).json();
+ if(path==='/samples')return (await fetch('assets/v1/catalog.json?v=ending115')).json();
  await delayDemo(350);
  if(path==='/creative')return demoStory(p);
  if(path.split('?')[0]==='/images/quality')return {status:'pass',checked:false,fallback:false,message:'图片仅在本机预览，演示版不做云端质检'};
@@ -816,7 +824,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         imageCropSource: null,
         isSampleImage: false,
         imageSource: 'auto',
-        briefVersion:3,endModes:{},endLayout:'minimal',season:preferences.season,shopType:normalizeShopType(preferences.shopType),temperature:'auto',...FestivalCalendar.pick(normalizeShopType(preferences.shopType)),
+        briefVersion:3,endModes:{},endLayout:'minimal',endLabel:'',endLift:true,season:preferences.season,shopType:normalizeShopType(preferences.shopType),temperature:'auto',...FestivalCalendar.pick(normalizeShopType(preferences.shopType)),
         nameEdited:false, tagsEdited:false, imageAutofillApplied:false, storePromo:'', alternatePromo:'',productKind:'新品',pendingCard:null, storeName:preferences.storeName||'', price:'',pickup:'',scene:'饭后',occasion:'元旦',
         publishCopy:null, publishKey:null, publishSourceBrief:null, publishEdited:false, publishEditVersion:0, publishRefreshing:false, publishMessage:'',
         imagePolish: null, imagePolishVersion: 0, imagePolishController: null,
@@ -912,7 +920,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         targetStep,
         productName: project.productName.trim(),
         storeName:project.storeName,price:project.price,pickup:project.pickup,scene:project.scene,occasion:project.occasion,
-        briefVersion:project.briefVersion,endModes:project.endModes,endLayout:project.endLayout,season:project.season,shopType:project.shopType,temperature:project.temperature,
+        briefVersion:project.briefVersion,endModes:project.endModes,endLayout:project.endLayout,endLabel:project.endLabel,endLift:project.endLift,season:project.season,shopType:project.shopType,temperature:project.temperature,
         festival:project.festival,festivalDate:project.festivalDate,festivalYear:project.festivalYear,
         productKind:project.productKind,alternatePromo:project.alternatePromo,copyNeedsReview:project.copyNeedsReview,pendingCard:project.pendingCard,pendingPromo:project.pendingPromo, suggestedTags:project.suggestedTags,
         nameEdited:project.nameEdited, tagsEdited:project.tagsEdited, imageAutofillApplied:project.imageAutofillApplied, storePromo:project.storePromo,
@@ -1260,6 +1268,8 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.copyNeedsReview=Boolean(saved.copyNeedsReview);
         project.briefVersion=saved.briefVersion??(saved.scene||saved.occasion||saved.creative?.clips?.[2]?.seedance_prompt?.includes('35%')?2:3);
         project.endLayout=saved.endLayout||"minimal";
+        project.endLabel=saved.endLabel||'';
+        project.endLift=saved.endLift??true;
         project.endModes=saved.endModes??(saved.creative&&project.briefVersion===3?{[saved.rhythmId]:!!saved.storeName}:{});
         project.season=saved.season||'auto';
         for(const key of ['season','shopType','temperature','festival','festivalDate','festivalYear'])
@@ -2582,7 +2592,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
     }
 
     function sampleStrip(item){
-      const film=item.videoUrl.split('/').pop().split('.')[0];
+      const film=item.productId==='matcha-latte'?'matcha':item.videoUrl.split('/').pop().split('.')[0];
       if(!['matcha','pearl_milk_tea','rose_latte','rose_cinema','xmas','festive','coconut_latte'].includes(film))return '';
       return `<span class="sample-strip" aria-hidden="true">${['开场','中段','收尾'].map((label,i)=>`<span><img alt="" src="assets/scenes/board-${film}-${i}-${i===1?1:0}.jpg"><small>${label}</small></span>`).join('')}</span>`;
     }
@@ -2735,7 +2745,7 @@ function enterPreview(){
         ${!imageGenerationEnabled&&index===2&&state.briefVersion===3?endingFrame(boardReference(2,true).images[0],'样片 · 片尾预览'):imageGenerationEnabled?`<div id="board-panel-${index}">${boardPanel(index)}</div>`:`<div class="story-frames">${ref.images.map(src=>`<img src="${escapeHtml(src)}" alt="镜头 ${index+1} ${ref.label}">`).join('')}<small>${ref.label}</small></div>`}
         ${index===2&&state.briefVersion===3?`<div class="ending-details">${endingSummary(pendingDetails())}${renderDirectorDetails(clip,index)}</div>`:renderDirectorDetails(clip,index)}
         <div class="line-slot"><button type="button" class="story-line ${creativeDiff()?.changed.includes('台词')?'updated-line':''}" onclick="openNarrationEditor(${index},null,this)" aria-expanded="false">
-          <span>台词 · ${act.start}–${act.end}s　<b>点击修改</b></span>
+          <span>台词 · <span data-voice-time="${index}">${voiceTimeLabel(act,index)}</span>　<b>点击修改</b></span>
           <span class="line-copy" data-line="${index}">${escapeHtml(line)}</span>
         </button></div>
       </article>`;
@@ -2745,6 +2755,11 @@ function enterPreview(){
       return text.trim().replace(/[，,、；;：:]+$/u, '。');
     }
 
+    function voiceTimeLabel(act,index){
+      // Voice can start before its shot. Do not label the shot range as speech.
+      if(state.briefVersion===3 && endingOn(pendingDetails()))return ['开场','介绍','收尾 · 11.5 秒内'][index];
+      return act.start+'–'+act.end+'s';
+    }
     function renderNarrationActs() {
       const text = state.step === 4 ? state.voiceoverDraft : state.creative.voiceover;
       const acts = voiceActsFor(state,text) || ['', '', ''];
@@ -2752,11 +2767,15 @@ function enterPreview(){
         <div class="line-slot"><button type="button" class="act-linked director-voice-act text-left" data-act="${index}" onclick="openNarrationEditor(${index},null,this)" aria-expanded="false"
           onpointerenter="setDirectorHover(${index})" onpointerleave="setDirectorHover(null)"
           onfocus="setDirectorHover(${index})" onblur="setDirectorHover(null)">
-          <span class="num">${act.start}–${act.end}s</span> <small class="talk-pen" aria-hidden="true">${talkIcon("M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4")}</small><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
+          <span class="num" data-voice-time="${index}">${voiceTimeLabel(act,index)}</span> <small class="talk-pen" aria-hidden="true">${talkIcon("M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4")}</small><p data-act-narration="${index}">${escapeHtml(cleanNarrationAct(acts[index] || ''))}</p>
         </button></div>`).join('')}</div>`;
     }
 
     function syncDirectorNarration() {
+      document.querySelectorAll('[data-voice-time]').forEach(el=>{
+        const i=Number(el.dataset.voiceTime);
+        el.textContent=voiceTimeLabel(directorTimeline()[i],i);
+      });
       if (!state.creative) return;
       const text = state.step === 4 ? state.voiceoverDraft : state.creative.voiceover;
       const acts = voiceActsFor(state,text) || ['', '', ''];
@@ -4363,7 +4382,7 @@ function enterPreview(){
       if(!confirm('原任务保留在草稿箱。副本会沿用已完成镜头，未完成的镜头会重新加载样片。'))return;
       const source=state;
       const copy=createInitialState();
-      for(const key of ['briefVersion','endModes','endLayout','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
+      for(const key of ['briefVersion','endModes','endLayout','endLabel','endLift','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
         copy[key]=structuredClone(source[key]);
       copy.shopType=normalizeShopType(source.shopType);
       copy.player.bgm=source.player.bgm;
@@ -4772,7 +4791,7 @@ function openMatchaFilm(){
  const dlg=document.createElement('dialog');
  dlg.className='matcha-film';
  dlg.innerHTML=`<button class="close-film" aria-label="关闭" autofocus>×</button>
- <video src="static/samples/matcha.mp4?v=7c1f1799" playsinline controls autoplay></video>
+ <video src="static/samples/matcha-minimal.mp4?v=ending115" playsinline controls autoplay></video>
  <button class="film-cta">用新品招牌拍我的饮品 →</button>`;
  document.body.append(dlg);dlg.showModal();
  dlg.querySelector('.close-film').onclick=()=>dlg.close();

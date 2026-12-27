@@ -3,6 +3,11 @@ function endingOn(p){
   if(p.briefVersion!==3)return true;
   return p.endModes?.[p.rhythmId]??['visual-impact','festive'].includes(p.rhythmId);
 }
+// Match the framing used for the reference shots, in 1080 × 1920 output pixels.
+function endingLift(p){
+  if(p.endLift===false)return 0;
+  return ({'vibe-visit':46,festive:164,'visual-impact':154,'pain-point':96})[p.rhythmId]||0;
+}
 function endingToggle(p){
   return `<label class="ending-toggle"><span>片尾信息</span><input type="checkbox" role="switch" aria-label="显示片尾信息" ${endingOn(p)?'checked':''} onchange="toggleEnding(this.checked)"></label>`;
 }
@@ -11,11 +16,12 @@ function endingFields(p,withStore=true){
     <input id="${id}" ${required?'required':''} maxlength="${max}" placeholder="${placeholder}" value="${escapeHtml(p[key]||'')}" oninput="editEnding('${key}',this.value)"></label>`;
   return `<div class="ending-fields ${withStore?'':'shop-info'}">
     ${withStore?field('store-name','storeName','店名','南门转角咖啡',100):''}
+    ${p.rhythmId==='festive'?'':field('end-label','endLabel','片尾标签','例如 本店招牌',8)}
     ${p.rhythmId==='festive'?field('festival-date','festivalDate','限定日期','12月24日–25日',36,true):field('drink-price','price','价格','例如 18 元',20)}
     ${field('pickup','pickup','取餐方式','到店自取',36)}
   </div>`;
 }
-const endLayouts = {minimal:'简约白字', cinema:'金线蝴蝶结', paper:'奶油纸签'};
+const endLayouts = {minimal:'极简留白', paper:'小店来信', cinema:'金线蝴蝶结'};
 function layoutPicker(p,compact=false){
   return `<div class="end-layouts${compact?' compact':''}" role="group" aria-label="片尾样式">
     ${Object.entries(endLayouts).map(([id,name])=>`<button type="button" data-layout="${id}"
@@ -39,9 +45,11 @@ function endingReview(p,first=false){
     <div class="ending-layout ${on?'':'ending-off'}">
       <div class="ending-controls">
         <div class="ending-top">${endingToggle(p)}
-          <span class="ending-note">${on?'最后 3 秒 · 仅预览，下载为原样片':'保留原画面和口播字幕'}</span>
+          <span class="ending-note">${on?'最后 3 秒显示片尾 · 下载为预录样片':'保留原画面和口播字幕'}</span>
+          <a href="static/samples/ending.html" target="_blank" rel="noopener" class="ending-compare">对比片尾样片 ↗</a>
         </div>
         ${on?layoutPicker(p)+endingFields(p,!first):''}
+        ${on?`<label class="end-lift"><input type="checkbox" ${p.endLift!==false?'checked':''} onchange="editEnding('endLift',this.checked)">片尾画面上移，给文字留白</label>`:''}
         <small id="ending-warning" role="status"></small>
         ${p.copyNeedsReview?'<small>口播已保留，请核对日期、店名和发布文案。</small>':''}
       </div>
@@ -81,7 +89,7 @@ function openEndingEditor(){
     }
     if(!await endingFits(d))return;
     const changes={};
-    for(const key of ['storeName','price','pickup','festivalDate','endModes','endLayout']){
+    for(const key of ['storeName','price','pickup','festivalDate','endModes','endLayout','endLabel','endLift']){
       if(JSON.stringify(project[key])!==JSON.stringify(draft[key]))changes[key]=draft[key];
     }
     d.close();
@@ -108,6 +116,7 @@ function refreshEndingSummary(){
   const slot=document.querySelector('.ending-summary');
   if(slot)slot.outerHTML=endingSummary(pendingDetails());
   syncEnding();
+  syncDirectorNarration();
   document.querySelector('.ending-summary button')?.focus({preventScroll:true});
 }
 function renderEndingDraft(d){
@@ -188,18 +197,19 @@ function refreshEndingMedia(thumb){
 }
 function endingStatus(frame,p){
   const status=!endingOn(p)?'已关闭片尾信息':!p.productName.trim()?'示例品名 · 最后 3 秒':'最后 3 秒';
-  return escapeHtml(frame.dataset.source)+' · '+status+' · 下载为原样片';
+  return escapeHtml(frame.dataset.source)+' · '+status+' · 下载为预录样片';
 }
 function zoomEnding(button){
   const frame=button.querySelector('.ending-frame');
   const p=button.closest(".ending-editor")?.endingDraft||pendingDetails();
   const d=boardDialog(`<header><strong>第三幕预览</strong><button type="button" aria-label="关闭大图">关闭 ×</button></header>
-    <small>${endingStatus(frame,p)}</small>
+    <small>${endingStatus(frame,p)}</small><small class="zoom-warning" role="status"></small>
     ${frame.dataset.source?.startsWith('样片')?eventSampleNote():''}`);
   d.classList.add('ending-zoom');
   d.setAttribute('aria-label','第三幕片尾预览');
   d.proofOwner=button.closest('.ending-editor,#brief-fields,.director-card');
   d.append(frame.cloneNode(true));
+  d.querySelector('.zoom-warning').textContent=d.proofOwner?.querySelector('#ending-warning,#shot-ending-warning')?.textContent||'';
   if(endingOn(p)&&(state.step===1||button.closest('.ending-editor'))){
     d.insertAdjacentHTML('beforeend',layoutPicker(p,true));
   }
@@ -207,14 +217,7 @@ function zoomEnding(button){
   d.onclick=e=>{if(e.target===d)d.close()};
 }
 
-// GitHub Pages renders the three overlays inside the browser. No uploads or API.
-function previewCard(p){
-  return cardData({...p,productName:p.productName.trim()||demoName(p)});
-}
-const endMeasure=document.createElement('canvas').getContext('2d');
-const endProofs=new Map();
-// Use the same 1080 × 1920 gold artwork as the 2.0 renderer. The historical
-// "cinema" key keeps existing drafts pointing to this layout.
+// Static Pages preview. Draw only in this browser, using the production artwork.
 const bowArt = new Image();
 bowArt.src = 'assets/v1/bow.png?v=35';
 async function bowProof(card) {
@@ -226,7 +229,7 @@ async function bowProof(card) {
   base.addColorStop(0,'rgba(23,19,17,0)');
   base.addColorStop(1,'#171311');
   ctx.fillStyle=base;
-  ctx.fillRect(0,1460,1080,460);
+  if(card.lift)ctx.fillRect(0,1460,1080,460);
   ctx.drawImage(bowArt,0,0);
   function line(text,y,size,width,ink,weight=600,title=false){
     if(!text)return;
@@ -266,59 +269,89 @@ async function bowProof(card) {
   line(shop,detail?1500:1476,39,658,'#fffaf0',400);
   return canvas.toDataURL();
 }
-function proofImage(rhythm,card){
+const endArt=new Map();
+function loadEndArt(name){
+  if(!endArt.has(name)){
+    const img=new Image();
+    img.src='assets/v1/endings/'+name+'.png';
+    endArt.set(name,img);
+  }
+  return endArt.get(name);
+}
+async function drawProof(rhythm,card){
+  if(card.layout==='cinema')return bowProof(card);
+  const paper=card.layout==='paper';
+  const tone=rhythm==='festive'?'festive':card.productName.includes('玫瑰')?'rose':'green';
+  const art=loadEndArt(paper?tone:'minimal');
+  const pin=card.storeName&&!paper?loadEndArt('pin'):null;
+  await Promise.all([art.decode(),pin?.decode()]);
+  const canvas=document.createElement('canvas');
+  canvas.width=1080;canvas.height=1920;
+  const ctx=canvas.getContext('2d');
+  if(card.lift){
+    const g=ctx.createLinearGradient(0,1460,0,1750);
+    g.addColorStop(0,'rgba(23,19,17,0)');g.addColorStop(1,'#171311');
+    ctx.fillStyle=g;ctx.fillRect(0,1460,1080,460);
+  }
+  ctx.drawImage(art,0,0);
+  const shop=[card.storeName,card.pickup].filter(Boolean).join(' · ');
+  let label=card.endLabel,value=/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price;
+  if(rhythm==='festive'){
+    const parts=card.festivalLabel.split(' · ');
+    value=parts.pop();label=parts.join(' · ');
+  }
+  const detail=[label,value].filter(Boolean).join('  ·  ');
+  function line(text,x,y,size,width,color,weight=600){
+    if(!text)return 0;
+    for(let px=Math.round(size*2);px>=30;px--){
+      ctx.font=weight+' '+px+'px "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      const m=ctx.measureText(text);
+      const w=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,h=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+      if(w>width*2||h>size*2.16)continue;
+      const left=Math.round(x*2+m.actualBoundingBoxLeft);
+      ctx.fillStyle=color;
+      ctx.fillText(text,left,Math.round(y*2-h/2+m.actualBoundingBoxAscent));
+      return w/2;
+    }
+    throw Error('片尾信息过长，请精简后再试');
+  }
+  if(paper){
+    ctx.translate(-20,1236);ctx.rotate(-Math.PI/120);
+    const dy=(shop?0:20)-(detail?0:21);
+    line(detail,52,34+dy,19,269,({festive:'#9c3022',rose:'#a03345',green:'#375837'})[tone]);
+    line(card.productName,51,77+dy,42,278,'#36231b');
+    if(shop){
+      ctx.fillStyle='#bf9c80';ctx.fillRect(104,216+dy*2,536,2);
+      line(shop,52,129+dy,18.7,270,'#58382b',500);
+    }
+  }else{
+    const dy=(shop?0:19)-(detail?0:22);
+    if(label&&value){
+      const x=Math.round(61+line(label,41,623+dy,19,150,'#fffefa',500));
+      ctx.fillRect(x*2,1230+dy*2,2,32);
+      line(value,x+20,623+dy,20,410-x,'#fffefa',500);
+    }else line(label||value,41,623+dy,19,380,'#fffefa',500);
+    line(card.productName,39,680+dy,55,391,'#ffffff');
+    if(pin)ctx.drawImage(pin,76,1458+dy*2);
+    line(shop,pin?69:41,741+dy,20,360,'#ffce92',500);
+  }
+  return canvas.toDataURL();
+}
+const endProofs=new Map();
+const endTimers=new WeakMap();
+function previewCard(p){
+  const sample={'visual-impact':'千目抹茶','pain-point':'生椰拿铁','vibe-visit':'玫瑰拿铁','festive':'太妃糖榛果拿铁'};
+  return cardData({...p,productName:p.productName.trim()||sample[p.rhythmId]});
+}
+async function proofImage(rhythm,card){
   const key=JSON.stringify([rhythm,card]);
   if(endProofs.has(key))return endProofs.get(key);
-  if(card.layout==='cinema'){
-    const task=bowProof(card).catch(error=>{endProofs.delete(key);throw error});
-    endProofs.set(key,task);
-    if(endProofs.size>12)endProofs.delete(endProofs.keys().next().value);
-    return task;
-  }
-  const paper=card.layout==='paper';
-  const title=card.productName,detail=card.festivalLabel||(/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price);
-  const shop=[card.storeName,card.pickup].filter(Boolean).join(' · ');
-  const parts=paper?[[title,70,650,'#40291e'],[detail,46,600,'#a44322'],[shop,39,400,'#674f41']]:
-    [[title,80,650,'white'],[detail,48,400,'white'],[shop,40,400,'#f3f3f3']];
-  const lines=[];
-  let height=0;
-  for(const [text,start,weight,ink] of parts){
-    if(!text)continue;
-    const family='PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif';
-    let size=start,rows;
-    for(;size>=32;size-=2){
-      endMeasure.font=weight+' '+size+'px '+family;
-      rows=[''];
-      for(const ch of text.trim().replace(/\s+/g,' ')){
-        if(endMeasure.measureText(rows.at(-1)+ch).width>836)rows.push('');
-        rows[rows.length-1]+=ch;
-      }
-      if(rows.length<=2)break;
-    }
-    if(size<32)throw Error('片尾信息过长，请精简后再试');
-    if(lines.length)height+=12;
-    const step=Math.round(size*1.24);
-    for(const row of rows){
-      lines.push(`<text x="${paper?126:78}" y="${height+step/2}" font-family="${family}" font-weight="${weight}" font-size="${size}" fill="${ink}">${escapeHtml(row)}</text>`);
-      height+=step;
-    }
-  }
-  const top=(paper?1712:1740)-height;
-  if(top<1270)throw Error('片尾信息过长，请精简后再试');
-  const backing=paper?`<defs><mask id="cut"><rect width="1080" height="1920" fill="white"/><circle cx="64" cy="${(top+1712)/2}" r="12"/><circle cx="1016" cy="${(top+1712)/2}" r="12"/></mask></defs>
-    <g mask="url(#cut)"><rect x="65" y="${top-41}" width="950" height="${height+97}" rx="18" fill="#201007" opacity=".2"/>
-    <rect x="64" y="${top-48}" width="952" height="${height+96}" rx="18" fill="#fff7e4" opacity=".975"/>
-    <rect x="94" y="${top-18}" width="6" height="${height+36}" fill="#bd6431"/></g>`:
-    `<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0d0a09" stop-opacity="0"/><stop offset=".25" stop-color="#0d0a09" stop-opacity=".12"/><stop offset=".75" stop-color="#0d0a09" stop-opacity=".67"/><stop offset="1" stop-color="#0d0a09" stop-opacity=".79"/></linearGradient></defs>
-    <rect y="${top-420}" width="1080" height="590" fill="url(#shade)"/><rect y="${top+170}" width="1080" height="720" fill="#0d0a09" opacity=".79"/>`;
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">${backing}<g transform="translate(0 ${top})" text-anchor="start" dominant-baseline="central">${lines.join('')}</g></svg>`;
-  const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-  endProofs.set(key,src);
+  const task=drawProof(rhythm,card);
+  endProofs.set(key,task);
   if(endProofs.size>12)endProofs.delete(endProofs.keys().next().value);
-  return src;
+  try{return await task}catch(e){endProofs.delete(key);throw e}
 }
-
-// Validate the selected artwork before continuing.
+// Validate the selected artwork even when the user clicks before the debounce ends.
 async function endingFits(dialog=null){
   const owner=state, step=owner.step;
   const details=()=>dialog?.endingDraft||pendingDetails();
@@ -366,6 +399,7 @@ function updateCropSource(frame,choices){
 function updateProof(scope,p){
   const layer=scope.querySelector('.ending-layer');
   if(!layer)return;
+  clearTimeout(endTimers.get(scope));
   const token=Symbol();
   scope.proofToken=token;
   const current=()=>scope.isConnected&&scope.proofToken===token;
@@ -374,17 +408,17 @@ function updateProof(scope,p){
   const save=scope.querySelector('[data-save-ending]');
   const report=(msg,invalid=false)=>{
     if(warning)warning.textContent=msg||issue;
+    const enlarged=document.querySelector('.ending-zoom[open]');
+    if(enlarged?.proofOwner===scope)enlarged.querySelector('.zoom-warning').textContent=msg||issue;
     if(save)save.disabled=!!issue||invalid;
   };
   const zoom=document.querySelector('.ending-zoom[open]');
   const zoomHere=zoom?.proofOwner===scope;
   const choices=Array.from(scope.querySelectorAll('[data-layout]'));
   const frame=scope.querySelector('.ending-frame');
-  const lift=({'visual-impact':154,'pain-point':96,'vibe-visit':46,festive:164})[rhythm]||0;
-  for(const node of [frame,zoomHere&&zoom.querySelector('.ending-frame'),...choices]){
-    if(!node)continue;
-    const bow=(node.dataset.layout||card?.layout)==='cinema';
-    node.style.setProperty('--bow-offset',bow?(-lift/1920*100)+'%':'0%');
+  const offset=-(card?.lift||0)/1920*100+'%';
+  for(const el of [frame,...choices,zoomHere&&zoom.querySelector('.ending-frame')]){
+    if(el)el.style.setProperty('--end-offset',offset);
   }
   updateCropSource(frame,choices);
   const select=btn=>btn.setAttribute('aria-pressed',String(btn.dataset.layout===card?.layout));
@@ -423,7 +457,8 @@ function updateProof(scope,p){
     paint(card.layout);
     for(const btn of choices)if(btn.dataset.layout!==card.layout)paint(btn.dataset.layout);
   };
-  render();
+  if(endProofs.has(JSON.stringify([rhythm,card])))render();
+  else endTimers.set(scope,setTimeout(render,160));
 }
 function syncEnding(){
   const link=document.querySelector('#brief-fields .ending-preview-link,.ending-strip');
