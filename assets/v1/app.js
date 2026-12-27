@@ -26,9 +26,6 @@ const RHYTHM_TEMPLATES = [
     }
     function renderSampleTemplates(context) {
       return `<div class="sample-template-grid" data-sample-context="${context}">${SAMPLE_TEMPLATES.map(item => {
-        if(context==='step1' && item.rhythmId==='visual-impact' && state.productName.includes('抹茶')){
-          item={...item,productId:'matcha-latte',videoUrl:'static/samples/matcha.mp4',poster:'assets/presets/matcha-latte.jpg',version:'7c1f1799'};
-        }
         const rhythm=getRhythm(item.rhythmId),product=PRODUCTS.find(p=>p.id===item.productId),home=context==='home',active=!home&&state.rhythmId===item.rhythmId;
         return `<article class="sample-template ${active?'is-selected':''}" data-sample-id="${item.rhythmId}" ${home&&classicLayout()?`onpointerenter="previewHomeSample('${item.rhythmId}',event)" onpointerleave="leaveHomeSample('${item.rhythmId}',event)" onfocusin="previewHomeSample('${item.rhythmId}',event)" onfocusout="leaveHomeSample('${item.rhythmId}',event)"`:''}>
           <div class="sample-media" style="--sample-poster:url('${escapeHtml(sampleAssetUrl(item,'poster'))}')">
@@ -478,9 +475,7 @@ const demoFilms={
  '千目抹茶':['matcha','暖阳照进吧台，镜头迅速推近抹茶与牛乳的分层','冰块落入抹茶奶泡，镜头沿着水珠滑下，再拉回杯口，吸管轻搅','女生笑着端起抹茶，迎着阳光喝下一口',...matchaLines]
 };
 function demoName(p){
- const name=findProduct(p.productName)?.name;
- if(name==='千目抹茶'&&p.rhythmId==='visual-impact')return name;
- return {'pain-point':'生椰拿铁','visual-impact':'珍珠奶茶','vibe-visit':'玫瑰拿铁','festive':'太妃糖榛果拿铁'}[p.rhythmId];
+ return {'pain-point':'生椰拿铁','visual-impact':'千目抹茶','vibe-visit':'玫瑰拿铁','festive':'太妃糖榛果拿铁'}[p.rhythmId];
 }
 function demoMovie(p){return 'static/samples/'+demoFilms[demoName(p)][0]+'.mp4'+(demoName(p)==='千目抹茶'?'?v=7c1f1799':demoName(p)==='玫瑰拿铁'?'?v=d66f7fe3':'')}
 const isDemoMovie=url=>/^static\/samples\/[a-z0-9_-]+\.mp4(?:\?v=[a-z0-9]+)?$/.test(url);
@@ -695,7 +690,7 @@ function demoStory(p){
 }
 let copyVariant=0;
 async function demoData(path,p){
- if(path==='/samples')return (await fetch('assets/v1/catalog.json?v=d66f7fe3')).json();
+ if(path==='/samples')return (await fetch('assets/v1/catalog.json?v=matcha-7c1f1799')).json();
  await delayDemo(350);
  if(path==='/creative')return demoStory(p);
  if(path.split('?')[0]==='/images/quality')return {status:'pass',checked:false,fallback:false,message:'图片仅在本机预览，演示版不做云端质检'};
@@ -2565,7 +2560,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       if(!sampleOnly && (['visual-impact','festive'].includes(rhythm.id)||index===rhythm.productShotIndex) && state.productImageUrl)
         return {images:[state.productImageUrl],label:state.selectedPresetId?'示例商品图 · 会用于生成':'商品图 · 会用于生成'};
       if(state.briefVersion===3){
-        const sample={'visual-impact':'pearl_milk_tea','pain-point':'coconut_latte','vibe-visit':'rose_cinema','festive':'xmas'}[rhythm.id];
+        const sample={'visual-impact':'matcha','pain-point':'coconut_latte','vibe-visit':'rose_cinema','festive':'xmas'}[rhythm.id];
         return boardFrames(sample,index,rhythm.id==='festive'?'圣诞热饮样片 · 仅示意':'样片构图 · 仅示意');
       }
       if(index===2 || (index===0 && rhythm.id!=='visual-impact')){
@@ -2849,7 +2844,7 @@ function enterPreview(){
 
     function templateChoices(first=false,busy=false){
       const options=[
-        ['visual-impact','pearl_milk_tea-0','冲杯特写 · 举杯'],
+        ['visual-impact','matcha-0','分层特写 · 品尝'],
         ['pain-point','coconut_latte-2','午后小憩 · 碰杯'],
         ['vibe-visit','rose_cinema-2','逆光慢镜 · 独处'],
         ['festive','xmas-0','节日布景 · 限定']

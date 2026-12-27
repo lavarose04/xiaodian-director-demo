@@ -1,10 +1,11 @@
 [
   {
     "rhythmId": "visual-impact",
-    "productId": "pearl-milk-tea",
+    "productId": "matcha-latte",
     "subtitle": "新品上新 · 抓眼球",
-    "videoUrl": "static/samples/pearl_milk_tea.mp4",
-    "poster": "static/samples/pearl_milk_tea.jpg",
+    "videoUrl": "static/samples/matcha.mp4",
+    "poster": "assets/scenes/board-matcha-0-0.jpg",
+    "version": "7c1f1799",
     "available": true
   },
   {
