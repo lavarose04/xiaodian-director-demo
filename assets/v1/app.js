@@ -682,19 +682,30 @@ function demoStory(p){
        acts.splice(0,3,...film.slice(4));
        summary='从窗边热拿铁推近到榛果碎，最后定格在捧杯看雪的微笑。';
      }
-   }else if(!standard&&!coffee){
-     summary='用倒入饮品的动作开场，拍清杯中细节，最后定格在举杯的笑容上。';
-     scenes.splice(0,3,'镜头贴近杯口，'+name+'顺着杯壁流下。','微距跟随杯中旋转的纹理，拉远露出整杯。','女生接过饮品，迎着阳光笑着喝下一口。');
+   }else if(p.rhythmId==='visual-impact'){
+     // Match the 2.0 storyboard. Playback still uses the original recorded sample.
+     const pearl=name==='珍珠奶茶' && p.imageUrl==='assets/presets/pearl-milk-tea.jpg';
+     summary='前两幕敞口制作，不装杯盖和吸管。第三幕再展示顾客手里的成品。';
+     scenes.splice(0,3,
+       pearl?'俯拍敞开的透明杯口，奶茶倒入杯中，液面逐渐升高。':'从斜上方拍饮品倒入敞口杯，液面漾开细小波纹。',
+       pearl?'焦糖碎落在敞口杯的奶泡上，镜头沿黑糖纹路移向杯底珍珠。':
+         standard?'从敞开的杯口向下拍，沿着杯壁看抹茶与牛乳的分层。':'杯口保持敞开，镜头从液面沿杯壁下移，停在杯身下半部。',
+       pearl?'窗边的顾客捧起盖好黑盖的奶茶，用米白色粗吸管轻吸一口。':'顾客在窗边接过做好的饮品，举杯轻尝一口。');
    }
    if(variant){
-     scenes[0]=({'pain-point':'下课铃响，女生合上笔记本，困倦地伸了个懒腰。','vibe-visit':'树影在桌面上摇曳，一只手把饮品移进光里。','visual-impact':'从正上方俯拍饮品落进杯子，液面荡开一圈涟漪。','festive':'镜头从节日灯串摇向桌上刚刚摆好的限定饮品。'})[p.rhythmId];
+     scenes[0]=({'pain-point':'下课铃响，女生合上笔记本，困倦地伸了个懒腰。','vibe-visit':'树影在桌面上摇曳，一只手把饮品移进光里。','visual-impact':'从正上方俯拍饮品落进敞口杯，液面荡开一圈涟漪。','festive':'镜头从节日灯串摇向桌上刚刚摆好的限定饮品。'})[p.rhythmId];
      acts[0]=({'pain-point':'下课啦，去透透气？','vibe-visit':'有光的地方，坐一会儿。','visual-impact':'看这一杯！','festive':'节日的灯亮起来了。'})[p.rhythmId];
      summary=scenes[0]+scenes[1];
    }
  }
  if(p.briefVersion===3)acts.splice(0,3,...demoTake(p.storePromo&&p.rhythmId!=='vibe-visit'?{...p,voiceAngle:'recommend'}:p).voiceoverActs);
+ const stageRules=p.briefVersion===3&&p.rhythmId==='visual-impact'?[
+   '保持参考图的杯型、材质和饮品颜色。倒入时不装杯盖、封口膜或吸管，杯口和液面清晰可见。',
+   '制作特写全程敞口，不出现杯盖、吸管或搅拌工具。只展示已确认的配料。',
+   '品尝时再展示成品。杯盖和吸管按对应商品搭配，保持杯型和饮品颜色不变。'
+ ]:null;
  const copy={title:name,body:acts.join(''),tags:'#下午茶 #饮品推荐'};
- return {title:variant?'换个角度看'+name:name,styleTag:rhythm.name,summary,rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:scene,duration:durations[i],visual_tags:[[standard?'产品推近':'场景近景','饮品微距','人物中景'][i],'自然光']}))}
+ return {title:variant?'换个角度看'+name:name,styleTag:rhythm.name,summary,rhythmId:p.rhythmId,durations,voiceoverActs:acts,voiceover:acts.join(''),socialCopy:{xhs:copy,douyin:copy},clips:scenes.map((scene,i)=>({id:'shot-'+i,stage_title:rhythm.roles[i],role:rhythm.roles[i],summary:scene,sceneDesc:stageRules?scene+'\n'+stageRules[i]:scene,duration:durations[i],visual_tags:[[standard?'产品推近':'场景近景','饮品微距','人物中景'][i],'自然光']}))}
 }
 let copyVariant=0;
 async function demoData(path,p){
