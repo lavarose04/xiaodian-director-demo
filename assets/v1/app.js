@@ -264,7 +264,7 @@ function bindSamplePreviews(){
     }
     function copyBrief(source){
       const copy=createInitialState();
-      for(const k of ['briefVersion','endModes','endLayout','endLabel','endLift','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','suggestedTags','nameEdited','tagsEdited','storeName','price','pickup','productKind','scene','occasion','storePromo','alternatePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','imageAutofillApplied','isSampleImage'])
+      for(const k of ['briefVersion','endModes','endLayout','endLabel','showOffer','endLift','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','suggestedTags','nameEdited','tagsEdited','storeName','price','pickup','productKind','scene','occasion','storePromo','alternatePromo','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','imageAutofillApplied','isSampleImage'])
         if(k in source)copy[k]=structuredClone(source[k]);
       Object.assign(copy,source.pendingCard,{storePromo:source.pendingPromo??source.storePromo,step:1,maxStep:1,draftStarted:true});
       copy.shopType=normalizeShopType(source.shopType);
@@ -275,7 +275,8 @@ function bindSamplePreviews(){
       if(!endingOn(project)||(project.briefVersion!==3&&!project.storeName?.trim()))return undefined;
       if(project.briefVersion===3)return {style:'light',layout:project.endLayout||'minimal',
         lift:endingLift(project),endLabel:project.rhythmId==='festive'?'':project.endLabel?.trim()||'',productName:project.productName.trim(),storeName:project.storeName?.trim()||'',
-        pickup:project.pickup?.trim()||'',price:project.rhythmId==='festive'?'':project.price?.trim()||'',
+        pickup:project.pickup?.trim()||'',price:project.price?.trim()||'',
+        offer:project.showOffer?project.storePromo?.trim()||'':'',
         festivalLabel:project.rhythmId==='festive'?[filmLabel(project),project.festivalDate?.trim()].filter(Boolean).join(' · '):''};
       const event=project.rhythmId==='vibe-visit';
       return {productName:project.productName.trim(),storeName:project.storeName.trim(),
@@ -322,11 +323,14 @@ function bindSamplePreviews(){
       if(state.briefVersion===3)return `<div id="brief-fields">
         <div class="brief-heading"><b>门店信息</b><small>校园店会使用校园场景表达</small></div>
         <div class="shops" role="group" aria-label="门店场景">${SHOP_TYPES.map(([key,label])=>`<button type="button" data-shop="${key}" aria-pressed="${normalizeShopType(draft.shopType)===key}" onclick="selectShopType(this.dataset.shop)">${label}</button>`).join('')}</div>
-        <div class="ending-fields shop-info">
-          <label>店名 <small>选填</small><input id="store-name" maxlength="100" placeholder="例如 南门转角咖啡" value="${escapeHtml(draft.storeName||'')}" oninput="editCardField('storeName',this.value)"></label>
-          <label>活动内容 <small>选填</small><input id="store-promo-input" maxlength="36" value="${escapeHtml(draft.storePromo||'')}" placeholder="例如 第二杯半价" oninput="onStorePromoInput(this.value)"></label>
+        <div class="ending-fields merchant-fields">
+          ${shopField(draft,'store-name','storeName','店名','例如 南门转角咖啡',100)}
+          ${shopField(draft,'drink-price','price','商品售价','例如 18 元',20)}
+          <label>活动优惠 <small>选填</small>
+            <input id="store-promo-input" maxlength="36" aria-describedby="offer-hint" value="${escapeHtml(draft.storePromo||'')}" placeholder="例如 第二杯半价" oninput="onStorePromoInput(this.value)">
+            <small id="offer-hint">${draft.rhythmId==='vibe-visit'?'用于发布文案，口播不提优惠':'可用于口播和发布文案'}</small>
+          </label>
         </div>
-        <small class="talk-info">${draft.rhythmId==='vibe-visit'?'氛围大片只在发布文案中提及活动。':'填写活动后，可用于口播和发布文案。'}</small>
         ${endingReview(draft,true)}
         <p id="promo-impact" hidden></p></div>`;
       return `<div id="brief-fields">
@@ -388,6 +392,10 @@ function bindSamplePreviews(){
       value=value.slice(0,100);
       if(state.creative)state.pendingPromo=value===state.storePromo?null:value;
       else {state.storePromo=value;invalidateBrief()}
+      if(state.briefVersion===3&&!value.trim()&&pendingDetails().showOffer){
+        editCardField('showOffer',false);
+        return;
+      }
       syncPromoActions();
       saveCurrentDraftSilently();
     }
@@ -835,7 +843,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         imageCropSource: null,
         isSampleImage: false,
         imageSource: 'auto',
-        briefVersion:3,endModes:{},endLayout:'minimal',endLabel:'',endLift:true,season:preferences.season,shopType:normalizeShopType(preferences.shopType),temperature:'auto',...FestivalCalendar.pick(normalizeShopType(preferences.shopType)),
+        briefVersion:3,endModes:{},endLayout:'minimal',endLabel:'',showOffer:false,endLift:true,season:preferences.season,shopType:normalizeShopType(preferences.shopType),temperature:'auto',...FestivalCalendar.pick(normalizeShopType(preferences.shopType)),
         nameEdited:false, tagsEdited:false, imageAutofillApplied:false, storePromo:'', alternatePromo:'',productKind:'新品',pendingCard:null, storeName:preferences.storeName||'', price:'',pickup:'',scene:'饭后',occasion:'元旦',
         publishCopy:null, publishKey:null, publishSourceBrief:null, publishEdited:false, publishEditVersion:0, publishRefreshing:false, publishMessage:'',
         imagePolish: null, imagePolishVersion: 0, imagePolishController: null,
@@ -931,7 +939,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         targetStep,
         productName: project.productName.trim(),
         storeName:project.storeName,price:project.price,pickup:project.pickup,scene:project.scene,occasion:project.occasion,
-        briefVersion:project.briefVersion,endModes:project.endModes,endLayout:project.endLayout,endLabel:project.endLabel,endLift:project.endLift,season:project.season,shopType:project.shopType,temperature:project.temperature,
+        briefVersion:project.briefVersion,endModes:project.endModes,endLayout:project.endLayout,endLabel:project.endLabel,showOffer:project.showOffer,endLift:project.endLift,season:project.season,shopType:project.shopType,temperature:project.temperature,
         festival:project.festival,festivalDate:project.festivalDate,festivalYear:project.festivalYear,
         productKind:project.productKind,alternatePromo:project.alternatePromo,copyNeedsReview:project.copyNeedsReview,pendingCard:project.pendingCard,pendingPromo:project.pendingPromo, suggestedTags:project.suggestedTags,
         nameEdited:project.nameEdited, tagsEdited:project.tagsEdited, imageAutofillApplied:project.imageAutofillApplied, storePromo:project.storePromo,
@@ -965,7 +973,7 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
       const url=snapshot.composition?.videoUrl;
       if(url && !snapshot.needsComposition && !snapshot.mediaError && !project.isGeneratingVideo &&
         !voiceIsDirty(project) && (!snapshot.composition.voiceover || snapshot.composition.voiceover===project.voiceTrack?.text)){
-        const key=JSON.stringify([url,snapshot.voiceTrack,snapshot.desiredBgm,snapshot.storePromo,snapshot.creative.clips.map(c=>c.summary),snapshot.publishCopy,snapshot.socialEdits]);
+        const key=JSON.stringify([url,snapshot.voiceTrack,snapshot.desiredBgm,snapshot.storePromo,cardData(snapshot),snapshot.creative.clips.map(c=>c.summary),snapshot.publishCopy,snapshot.socialEdits]);
         if(project.archiveKey!==key){
           project.archiveKey=key;
           DraftStore.archive({...snapshot,demoVersion:key}).catch(()=>{
@@ -1280,6 +1288,9 @@ function playerAudioMuted(project=state){return project.player.isMuted||bgmPrevi
         project.briefVersion=saved.briefVersion??(saved.scene||saved.occasion||saved.creative?.clips?.[2]?.seedance_prompt?.includes('35%')?2:3);
         project.endLayout=saved.endLayout||"minimal";
         project.endLabel=saved.endLabel||'';
+        project.showOffer=saved.showOffer===true;
+        if(saved.showOffer==null&&saved.rhythmId==='festive'&&project.price&&project.briefVersion===3)
+          showToast('旧草稿含商品售价，请核对节日片尾中的价格');
         project.endLift=saved.endLift??true;
         project.endModes=saved.endModes??(saved.creative&&project.briefVersion===3?{[saved.rhythmId]:!!saved.storeName}:{});
         project.season=saved.season||'auto';
@@ -4393,7 +4404,7 @@ function enterPreview(){
       if(!confirm('原任务保留在草稿箱。副本会沿用已完成镜头，未完成的镜头会重新加载样片。'))return;
       const source=state;
       const copy=createInitialState();
-      for(const key of ['briefVersion','endModes','endLayout','endLabel','endLift','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
+      for(const key of ['briefVersion','endModes','endLayout','endLabel','showOffer','endLift','season','shopType','festival','festivalDate','festivalYear','temperature','productName','tags','customTags','nameEdited','tagsEdited','storeName','price','pickup','scene','occasion','storePromo','alternatePromo','productKind','rhythmId','voiceStyle','desiredBgm','productImageUrl','imageSource','imageCropCenter','imageCropSource','imageQuality','creative','voiceoverDraft','clips'])
         copy[key]=structuredClone(source[key]);
       copy.shopType=normalizeShopType(source.shopType);
       copy.player.bgm=source.player.bgm;
@@ -4868,7 +4879,10 @@ function editPromo(){
   field?.scrollIntoView({block:'center'});
 }
 function syncPromoActions(){
-  if(state.step===1&&state.briefVersion===3)syncEnding();
+  if(state.step===1&&state.briefVersion===3){
+    syncOfferControl(pendingDetails());
+    syncEnding();
+  }
   const preview=document.getElementById('proof-text');
   if(preview){
     preview.innerHTML=cardText(pendingDetails());
@@ -4911,9 +4925,9 @@ function updatePromo(project){
   const dialog=recoveryDialog('核对片尾信息',`
     ${proof?`<div class="confirm-ending"><small>${endingStatus(proof,next)}</small></div>`:`<div class="dialog-proof">${cardText(next)}</div>`}
     ${syncVoice?`<p class="original-voice">原口播 · ${escapeHtml(project.voiceoverDraft||project.creative.voiceover)}</p>
-      <fieldset class="sync-choices"><legend>店名或活动已修改，请选择更新范围</legend>
+      <fieldset class="sync-choices"><legend>店名或优惠已修改，请选择更新范围</legend>
       <label><input type="radio" name="sync" id="sync-voice"> 同步口播、字幕和发布文案<small>会替换手动修改的内容，保留三个镜头</small></label>
-      <label><input type="radio" name="sync" id="keep-voice"> 仅更新门店与片尾信息<small>保留原口播、字幕和文案，请核对旧店名或优惠</small></label></fieldset>`
+      <label><input type="radio" name="sync" id="keep-voice"> 仅更新门店信息和片尾预览<small>保留原口播、字幕和文案，请核对旧店名或优惠</small></label></fieldset>`
       :'<p>仅更新片尾信息，保留原镜头、口播和字幕。</p>'}
     <p role="status">${completed?'更新失败仍可下载原片。':'更新失败保留原稿。'}</p>
     <footer><button type="button">继续编辑</button><button type="button" class="primary">确认更新</button></footer>`);

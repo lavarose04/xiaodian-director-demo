@@ -449,3 +449,49 @@
 .demo-links a:before{content:"";height:1em;width:1px;background:#a6bde5;margin:0 8px 0 11px}
 .demo-links a:hover,.demo-links a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:480px){.demo-caption{flex-direction:column}.demo-links a,.demo-links button{min-height:32px}}
+
+/* Merchant information is shared by the brief and the end-card preview. */
+#brief-fields .merchant-fields{margin:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px 16px}
+#brief-fields .merchant-fields>label:first-child{grid-column:1/-1}
+.merchant-fields .price-hint,#offer-hint,.offer-demo-note{display:block;font-size:12px;line-height:1.55;color:#596f8e;margin-top:6px;font-weight:400}
+.offer-panel{min-width:0}
+.offer-panel .ending-compare{margin-left:auto}
+.offer-panel .end-layouts.compact{margin:8px 0 12px;background:#f0f4fa;border-radius:12px;padding:4px}
+.offer-panel .end-layouts.compact button{min-height:38px;color:#48607f}
+.offer-panel .end-layouts.compact button[aria-pressed=true]{background:white;color:#194ecd;box-shadow:0 2px 6px #193c771a}
+.offer-panel .end-layouts.compact button:hover{color:#194ecd}
+.offer-panel .ending-preview-link{width:100%;position:relative;overflow:hidden;isolation:isolate;border-radius:14px}
+.offer-panel:not(.ending-off) .ending-preview-link{background:#1d2331;aspect-ratio:2.32}
+.offer-panel:not(.ending-off) .ending-frame{width:100%;height:auto;position:absolute;top:50%;left:0;transform:translateY(-71.4%)}
+.offer-panel:not(.ending-off) .ending-action{position:absolute;bottom:9px;right:9px;padding:5px 9px;border-radius:8px;background:#10192bb5;color:white;font-weight:500;line-height:18px}
+.offer-panel.ending-off .ending-preview-link{min-height:42px;margin-top:7px}
+.offer-panel .offer-check,.offer-panel .end-lift{display:flex;align-items:center;gap:9px;min-height:42px;color:#253957;font-size:14px;cursor:pointer;line-height:1.55;overflow-wrap:anywhere}
+.offer-panel .offer-check[hidden]{display:none}
+.offer-check em{font-style:normal;color:#1d4ebd;font-weight:500}
+.offer-panel .offer-check input,.offer-panel .end-lift input{appearance:auto;flex:none;width:17px;height:17px;min-height:0;padding:0;accent-color:#2354d7;cursor:pointer;margin:0}
+.offer-panel .offer-check:has(:checked){font-weight:550}
+.ending-more{border-top:1px solid #e7edf6;margin-top:6px}
+.ending-more summary{display:flex;align-items:center;gap:7px;list-style:none;color:#2054d1;cursor:pointer;font-size:14px;font-weight:550;min-height:44px;width:fit-content}
+.ending-more summary::-webkit-details-marker{display:none}
+.ending-more summary:before{content:'+';font:20px/1 system-ui}
+.ending-more[open] summary:before{content:'−'}
+.ending-more .end-lift{margin:4px 0 0;font-size:13px;color:#556b89}
+.offer-panel .ending-fields{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:12px}
+.offer-panel .ending-fields>label:first-child{grid-column:auto}
+.offer-panel .ending-fields>label:only-child{grid-column:1/-1}
+.offer-panel .editor-store,.offer-panel .offer-date{margin:12px 0}
+.offer-panel :is(input,summary):focus-visible{outline:3px solid #bfd6ff;outline-offset:2px}
+@container(max-width:400px){
+ .offer-panel .end-layouts.compact button>span:last-child{font-size:12px;white-space:normal}
+ .offer-panel:not(.ending-off) .ending-preview-link{aspect-ratio:2}
+ .offer-panel:not(.ending-off) .ending-action{bottom:6px;right:6px;font-size:11px;padding:3px 6px}
+ .offer-panel .ending-top{gap:2px 8px}
+ .offer-panel .ending-compare,.offer-panel .ending-note{font-size:12px}
+}
+@media(max-width:480px){
+ #brief-fields .merchant-fields{grid-template-columns:minmax(0,1fr);gap:12px}
+ .offer-panel .ending-fields{grid-template-columns:minmax(0,1fr)}
+}
+
+.editor-store .price-hint{display:none}
+.offer-check em{overflow-wrap:anywhere;word-break:keep-all}

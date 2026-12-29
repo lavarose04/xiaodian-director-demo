@@ -11,22 +11,45 @@ function endingLift(p){
 function endingToggle(p){
   return `<label class="ending-toggle"><span>片尾信息</span><input type="checkbox" role="switch" aria-label="显示片尾信息" ${endingOn(p)?'checked':''} onchange="toggleEnding(this.checked)"></label>`;
 }
-function endingFields(p,withStore=true){
-  const field=(id,key,label,placeholder,max,required=false)=>`<label>${label} ${required?'<em>*</em>':'<small>选填</small>'}
-    <input id="${id}" ${required?'required':''} maxlength="${max}" placeholder="${placeholder}" value="${escapeHtml(p[key]||'')}" oninput="editEnding('${key}',this.value)"></label>`;
-  return `<div class="ending-fields ${withStore?'':'shop-info'}">
-    ${withStore?field('store-name','storeName','店名','南门转角咖啡',100):''}
-    ${p.rhythmId==='festive'?'':field('end-label','endLabel','片尾标签','例如 本店招牌',8)}
-    ${p.rhythmId==='festive'?field('festival-date','festivalDate','限定日期','12月24日–25日',36,true):field('drink-price','price','价格','例如 18 元',20)}
-    ${field('pickup','pickup','取餐方式','到店自取',36)}
-  </div>`;
+function shopField(p,id,key,label,placeholder,max,required=false){
+  return `<label>${label} ${required?'<em>*</em>':'<small>选填</small>'}
+    <input id="${id}" ${required?'required':''} maxlength="${max}" placeholder="${placeholder}" value="${escapeHtml(p[key]||'')}" oninput="editEnding('${key}',this.value)">
+    ${key==='price'?'<small class="price-hint">开启片尾后展示售价</small>':''}</label>`;
+}
+function endingFields(p,first){
+  const festive=p.rhythmId==='festive';
+  const offer=p.storePromo?.trim()||'';
+  return `${first?'':`<div class="ending-fields editor-store">
+    ${shopField(p,'store-name','storeName','店名','例如 南门转角咖啡',100)}
+    ${shopField(p,'drink-price','price','商品售价','例如 18 元',20)}
+  </div>`}
+  ${festive?`<div class="ending-fields offer-date">${shopField(p,'festival-date','festivalDate','限定日期','12月24日–25日',36,true)}</div>`:''}
+  <label class="offer-check" ${offer?'':'hidden'}>
+    <input type="checkbox" id="show-offer" ${p.showOffer?'checked':''} onchange="editEnding('showOffer',this.checked)">
+    <span>在片尾展示活动优惠<em>${offer?'「'+escapeHtml(offer)+'」':''}</em></span>
+  </label>
+  <details class="ending-more" ${p.pickup||(!festive&&p.endLabel)||p.endLift===false?'open':''}>
+    <summary>更多片尾信息</summary>
+    <div class="ending-fields">
+      ${shopField(p,'pickup','pickup','取餐方式','例如 到店自取',36)}
+      ${festive?'':shopField(p,'end-label','endLabel','自定义标签','例如 本店招牌',8)}
+    </div>
+    <label class="end-lift"><input type="checkbox" ${p.endLift!==false?'checked':''} onchange="editEnding('endLift',this.checked)">片尾画面上移，给文字留白</label>
+  </details>`;
+}
+function syncOfferControl(p){
+  const row=document.querySelector('#brief-fields .offer-check');
+  if(!row)return;
+  const offer=p.storePromo?.trim()||'';
+  row.hidden=!offer;
+  row.querySelector('input').checked=!!p.showOffer;
+  row.querySelector('em').textContent=offer?'「'+offer+'」':'';
 }
 const endLayouts = {minimal:'极简留白', paper:'小店来信', cinema:'金线蝴蝶结'};
-function layoutPicker(p,compact=false){
-  return `<div class="end-layouts${compact?' compact':''}" role="group" aria-label="片尾样式">
+function layoutPicker(p){
+  return `<div class="end-layouts compact" role="group" aria-label="片尾样式">
     ${Object.entries(endLayouts).map(([id,name])=>`<button type="button" data-layout="${id}"
       aria-pressed="${id===(p.endLayout||'minimal')}" onclick="chooseEndLayout(this)">
-      ${compact?'':'<span class="layout-crop" aria-hidden="true"><span class="layout-art"></span></span>'}
       <span>${name}</span></button>`).join('')}</div>`;
 }
 function chooseEndLayout(button){
@@ -42,21 +65,20 @@ function chooseEndLayout(button){
 function endingReview(p,first=false){
   const on=endingOn(p);
   return `<section class="${first?'':'card-review '}ending-review">
-    <div class="ending-layout ${on?'':'ending-off'}">
-      <div class="ending-controls">
-        <div class="ending-top">${endingToggle(p)}
-          <span class="ending-note">${on?'最后 3 秒显示片尾 · 下载为预录样片':'保留原画面和口播字幕'}</span>
-          <a href="static/samples/ending.html" target="_blank" rel="noopener" class="ending-compare">对比片尾样片 ↗</a>
-        </div>
-        ${on?layoutPicker(p)+endingFields(p,!first):''}
-        ${on?`<label class="end-lift"><input type="checkbox" ${p.endLift!==false?'checked':''} onchange="editEnding('endLift',this.checked)">片尾画面上移，给文字留白</label>`:''}
-        <small id="ending-warning" role="status"></small>
-        ${p.copyNeedsReview?'<small>口播已保留，请核对日期、店名和发布文案。</small>':''}
+    <div class="offer-panel ${on?'':'ending-off'}">
+      <div class="ending-top">${endingToggle(p)}
+        <span class="ending-note">${on?'最后 3 秒':'保留原画面和口播字幕'}</span>
+        <a href="static/samples/ending.html" target="_blank" rel="noopener" class="ending-compare">对比片尾样片 ↗</a>
       </div>
+      ${on?layoutPicker(p):''}
       <button type="button" class="ending-preview-link" onclick="zoomEnding(this)" aria-label="预览第三幕">
         <span class="ending-frame"><span class="ending-layer"></span></span>
-        <span class="ending-action">预览第三幕<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M9 2h5v5m0-5L9 7M2 9v5h5m-5 0 5-5"/></svg></span>
+        <span class="ending-action">${on?'放大预览':'预览第三幕'} <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </button>
+      <small class="offer-demo-note">仅供预览，下载仍为预录样片</small>
+      <small id="ending-warning" role="status"></small>
+      ${on?endingFields(p,first):''}
+      ${p.copyNeedsReview?'<small>口播已保留，请核对日期、店名、优惠和发布文案。</small>':''}
     </div>
   </section>`;
 }
@@ -89,7 +111,7 @@ function openEndingEditor(){
     }
     if(!await endingFits(d))return;
     const changes={};
-    for(const key of ['storeName','price','pickup','festivalDate','endModes','endLayout','endLabel','endLift']){
+    for(const key of ['storeName','price','pickup','festivalDate','endModes','endLayout','endLabel','showOffer','endLift']){
       if(JSON.stringify(project[key])!==JSON.stringify(draft[key]))changes[key]=draft[key];
     }
     d.close();
@@ -211,7 +233,7 @@ function zoomEnding(button){
   d.append(frame.cloneNode(true));
   d.querySelector('.zoom-warning').textContent=d.proofOwner?.querySelector('#ending-warning,#shot-ending-warning')?.textContent||'';
   if(endingOn(p)&&(state.step===1||button.closest('.ending-editor'))){
-    d.insertAdjacentHTML('beforeend',layoutPicker(p,true));
+    d.insertAdjacentHTML('beforeend',layoutPicker(p));
   }
   d.querySelector('button').onclick=()=>d.close();
   d.onclick=e=>{if(e.target===d)d.close()};
@@ -220,6 +242,10 @@ function zoomEnding(button){
 // Static Pages preview. Draw only in this browser, using the production artwork.
 const bowArt = new Image();
 bowArt.src = 'assets/v1/bow.png?v=35';
+function endingDetail(card,price,separator){
+  const parts=[card.endLabel,price,card.offer];
+  return [...new Set(parts.filter(Boolean))].join(separator);
+}
 async function bowProof(card) {
   await bowArt.decode();
   const canvas = document.createElement('canvas');
@@ -258,15 +284,17 @@ async function bowProof(card) {
       }
       return;
     }
-    throw Error('片尾信息过长，请精简后再试');
+    throw Error(text===detail&&card.offer?'这行放不下完整优惠。请精简文字，或取消在片尾展示优惠。':'片尾信息过长，请精简后再试');
   }
   const price=/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price;
-  const detail=card.festivalLabel?.replace(' · ','   /   ')||[card.endLabel,price].filter(Boolean).join('   /   ');
+  const detail=endingDetail(card,price,'   /   ');
   const shop=[card.storeName,card.pickup].filter(Boolean).join(' · ');
-  const dy=(shop?0:24)+(detail?0:24);
+  const dy=(shop?0:24)+(detail||card.festivalLabel?0:24);
   line(card.productName,1348+dy,94,662,'#fffaf0',600,true);
-  line(detail,1434+dy,44,660,'#ffe0a4');
-  line(shop,detail?1500:1476,39,658,'#fffaf0',400);
+  const extra=card.festivalLabel&&detail?52:0;
+  line(card.festivalLabel,1434+dy,40,740,'#ffe0a4');
+  line(detail,1434+dy+extra,44,660,'#ffe0a4');
+  line(shop,detail||card.festivalLabel?1500+extra:1476,39,658,'#fffaf0',400);
   return canvas.toDataURL();
 }
 const endArt=new Map();
@@ -295,12 +323,8 @@ async function drawProof(rhythm,card){
   }
   ctx.drawImage(art,0,0);
   const shop=[card.storeName,card.pickup].filter(Boolean).join(' · ');
-  let label=card.endLabel,value=/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price;
-  if(rhythm==='festive'){
-    const parts=card.festivalLabel.split(' · ');
-    value=parts.pop();label=parts.join(' · ');
-  }
-  const detail=[label,value].filter(Boolean).join('  ·  ');
+  const price=/^\d+(\.\d+)?$/.test(card.price)?'¥'+card.price:card.price;
+  const detail=endingDetail(card,price,'  ·  ');
   function line(text,x,y,size,width,color,weight=600){
     if(!text)return 0;
     for(let px=Math.round(size*2);px>=30;px--){
@@ -313,24 +337,24 @@ async function drawProof(rhythm,card){
       ctx.fillText(text,left,Math.round(y*2-h/2+m.actualBoundingBoxAscent));
       return w/2;
     }
-    throw Error('片尾信息过长，请精简后再试');
+    throw Error(text===detail&&card.offer?'这行放不下完整优惠。请精简文字，或取消在片尾展示优惠。':'片尾信息过长，请精简后再试');
   }
   if(paper){
     ctx.translate(-20,1236);ctx.rotate(-Math.PI/120);
-    const dy=(shop?0:20)-(detail?0:21);
-    line(detail,52,34+dy,19,269,({festive:'#9c3022',rose:'#a03345',green:'#375837'})[tone]);
-    line(card.productName,51,77+dy,42,278,'#36231b');
+    const twoRows=card.festivalLabel&&detail;
+    const dy=(shop?0:20)-(detail||card.festivalLabel?0:21);
+    const ink=({festive:'#9c3022',rose:'#a03345',green:'#375837'})[tone];
+    line(card.festivalLabel,52,(twoRows?21:34)+dy,17,269,ink);
+    line(detail,52,(twoRows?43:34)+dy,19,269,ink);
+    line(card.productName,51,(twoRows?81:77)+dy,twoRows?36:42,278,'#36231b');
     if(shop){
       ctx.fillStyle='#bf9c80';ctx.fillRect(104,216+dy*2,536,2);
       line(shop,52,129+dy,18.7,270,'#58382b',500);
     }
   }else{
-    const dy=(shop?0:19)-(detail?0:22);
-    if(label&&value){
-      const x=Math.round(61+line(label,41,623+dy,19,150,'#fffefa',500));
-      ctx.fillRect(x*2,1230+dy*2,2,32);
-      line(value,x+20,623+dy,20,410-x,'#fffefa',500);
-    }else line(label||value,41,623+dy,19,380,'#fffefa',500);
+    const dy=(shop?0:19)-(detail||card.festivalLabel?0:22);
+    line(card.festivalLabel,41,(detail?596:623)+dy,19,390,'#fffefa',500);
+    line(detail,41,623+dy,20,390,'#fffefa',500);
     line(card.productName,39,680+dy,55,391,'#ffffff');
     if(pin)ctx.drawImage(pin,76,1458+dy*2);
     line(shop,pin?69:41,741+dy,20,360,'#ffce92',500);
@@ -368,34 +392,6 @@ async function endingFits(dialog=null){
     return false;
   }
 }
-function updateCropSource(frame,choices){
-  const media=frame?.querySelector(':scope > img,:scope > video');
-  if(!media||!choices.length)return;
-  const copy=src=>{
-    for(const button of choices){
-      const crop=button.querySelector('.layout-crop');
-      let image=crop.querySelector('.backdrop');
-      if(!image){
-        image=new Image();image.alt='';image.className='backdrop';crop.prepend(image);
-      }
-      if(image.src!==src)image.src=src;
-    }
-  };
-  if(media.tagName==='IMG')return copy(media.src);
-  if(media.dataset.captured)return;
-  // Use a single still from the video instead of loading three more players.
-  media.dataset.captured='true';
-  const capture=()=>{
-    if(!media.isConnected||!media.videoWidth)return;
-    const canvas=document.createElement('canvas');
-    canvas.width=320;canvas.height=569;
-    canvas.getContext('2d').drawImage(media,0,0,320,569);
-    copy(canvas.toDataURL('image/jpeg',.88));
-  };
-  if(media.readyState>=2)capture();
-  else media.addEventListener('loadeddata',capture,{once:true});
-  media.addEventListener('seeked',capture,{once:true});
-}
 function updateProof(scope,p){
   const layer=scope.querySelector('.ending-layer');
   if(!layer)return;
@@ -420,7 +416,6 @@ function updateProof(scope,p){
   for(const el of [frame,...choices,zoomHere&&zoom.querySelector('.ending-frame')]){
     if(el)el.style.setProperty('--end-offset',offset);
   }
-  updateCropSource(frame,choices);
   const select=btn=>btn.setAttribute('aria-pressed',String(btn.dataset.layout===card?.layout));
   choices.forEach(select);
   if(zoomHere)zoom.querySelectorAll('[data-layout]').forEach(select);
@@ -436,26 +431,15 @@ function updateProof(scope,p){
     return [layer,big?.proofOwner===scope&&big.querySelector('.ending-layer'),
       scope.matches('#brief-fields,.director-card')&&confirm].filter(Boolean);
   };
-  const paint=async layout=>{
-    const chosen=layout===card.layout;
-    const art=choices.find(b=>b.dataset.layout===layout)?.querySelector('.layout-art');
+  const render=async()=>{
     try{
-      const src=await proofImage(rhythm,{...card,layout});
-      if(!current())return;
-      show(art,src);
-      if(chosen)activeLayers().forEach(slot=>show(slot,src));
+      const src=await proofImage(rhythm,card);
+      if(current())activeLayers().forEach(slot=>show(slot,src));
     }catch(e){
       if(!current())return;
-      art?.replaceChildren();
-      if(chosen){
-        activeLayers().forEach(slot=>slot.replaceChildren());
-        report(e.message||'暂时无法预览片尾',e.message?.includes('过长'));
-      }
+      activeLayers().forEach(slot=>slot.replaceChildren());
+      report(e.message||'暂时无法预览片尾',true);
     }
-  };
-  const render=()=>{
-    paint(card.layout);
-    for(const btn of choices)if(btn.dataset.layout!==card.layout)paint(btn.dataset.layout);
   };
   if(endProofs.has(JSON.stringify([rhythm,card])))render();
   else endTimers.set(scope,setTimeout(render,160));
