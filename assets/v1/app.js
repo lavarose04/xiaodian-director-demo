@@ -4778,7 +4778,7 @@ function homeSetup(){
  extra.outerHTML=`<div class="home-examples">
  <p id="name-warning" role="alert" hidden>先写一个饮品名，或点下面的例子</p>
  <div class="quick-drinks">${[['matcha-latte','千目抹茶'],['coconut-latte','生椰拿铁'],['pearl-milk-tea','珍珠奶茶']].map(([id,name])=>`<button><img alt="" src="assets/presets/${id}.jpg">${name}</button>`).join('')}</div>
- <div class="demo-caption">互动演示 · 不上传图片，不调用 AI <button onclick="openMatchaFilm()">▶ 看抹茶样片</button></div></div>`;
+ <div class="demo-caption"><span>互动演示 · 不上传图片，不调用 AI</span><span class="demo-links"><button onclick="openMatchaFilm()">▶ 看抹茶样片</button><a href="review.html" target="_blank" rel="noopener" aria-label="项目复盘（新标签页打开）">项目复盘 <span aria-hidden="true">↗</span></a></span></div></div>`;
  const warning=root.querySelector('#name-warning');
  input.setAttribute('aria-describedby',warning.id);
  input.addEventListener('input',()=>{warning.hidden=true;input.removeAttribute('aria-invalid');root.classList.remove('needs-name')});
