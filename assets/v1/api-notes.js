@@ -18,8 +18,9 @@
       ['.step1-sample-section','选择拍法','正式版沿用风格、节奏、音色和配乐，不带入样片商品。','','模板配置',.04,.18],
       ['#step1-product-input','商品名称','正式版按完整品名匹配目录，不自动选图。','','前端'],
       ['#selling-tag-group','场景与卖点','商品卖点和饮用场景分开选。完整品名可匹配本地建议，正式版还会按图片推荐。只有勾选项会提交，两组都可留空。','/api/images/quality',seed],
-      ['#product-image-section','商品实拍图','上传后用长边 384px 的副本质检，2 秒没结果先放行。','/api/images/quality',seed,.06,.18],
-      ['#image-polish-controls button','AI 润色','可对比润色前后效果，也可恢复原图。','/api/polish-image',dream],
+      ['#product-image-section','商品实拍图','上传后自动质检，使用长边不超过 384px 的副本。1 秒内未出结果可先生成分镜。想改善画面，可手动点「AI 润色」。','/api/images/quality',seed,.06,.18],
+      // Before upload, point at the drop zone. Once a photo is present, point at the action.
+      ['#product-image-section label[ondrop], #image-polish-controls .image-polish-button','AI 润色','上传后点击「AI 润色」，可清理杂乱背景、改善暗光和模糊。可对比效果，也能恢复原图。演示版仅展示抹茶示例。','/api/polish-image',dream,.08,.78],
       ['.preset-row','预置示例图','正式版手动选用，开拍前再次确认。','','前端'],
       ['#generate-creative-button','进入分镜','一次生成创意思路、三幕画面、口播和宣发初稿。','/api/creative',seed]
     ],
